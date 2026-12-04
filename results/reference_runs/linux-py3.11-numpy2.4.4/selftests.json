@@ -1,0 +1,26 @@
+[
+  {
+    "name": "rk4_grid_independence",
+    "value": 1.0380585280245214e-14,
+    "threshold": 1e-12,
+    "ok": true
+  },
+  {
+    "name": "p1_exact_cost",
+    "value": 3.173309393034174e-10,
+    "threshold": 1e-09,
+    "ok": true
+  },
+  {
+    "name": "p2_exact_terminal",
+    "value": 0.0,
+    "threshold": 1e-12,
+    "ok": true
+  },
+  {
+    "name": "p3_zero_demand",
+    "value": 0.0,
+    "threshold": 1e-10,
+    "ok": true
+  }
+]

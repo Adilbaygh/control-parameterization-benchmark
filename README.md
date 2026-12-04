@@ -1,0 +1,151 @@
+# Control parameterization benchmark for constrained optimal control
+
+Reproducibility package for the paper
+
+> A Direct Computational Scheme for Constrained Optimal Control Problems:
+> Python Implementation and Benchmark Study.
+> *Proceedings of the International Conference on Applied Innovations in IT
+> (ICAIIT)*, vol. 14, no. 5, 2026.
+
+Three control parameterizations — a shifted-Legendre expansion (SLCP), a
+piecewise-constant mesh (PWC) and a piecewise-linear mesh (PWL) — are compared
+under an identical Runge–Kutta integrator, an identical SQP solver and an
+identical set of constraint nodes, on three benchmark problems:
+
+| | problem | optimal control | active constraint |
+|---|---|---|---|
+| P1 | scalar linear-quadratic regulator | smooth, closed form | none |
+| P2 | minimum-time double integrator | bang-bang, discontinuous | magnitude |
+| P3 | delayed integrator under a rate limit | continuous, no closed form | rate |
+
+The question the package answers is not only how accurate each basis is, but
+what each basis can and cannot enforce *between* the nodes at which a path
+constraint is imposed. Every number, table and figure of the paper is produced
+by the scripts here; nothing is typed by hand.
+
+No field data is used anywhere. P3 has the structure of an integrator-delay
+model, but every constant in it is a declared synthetic value, listed in
+[`PARAMETERS.md`](PARAMETERS.md).
+
+## Quick start
+
+Check the package without recomputing anything — about one minute:
+
+```powershell
+git clone https://github.com/Adilbaygh/control-parameterization-benchmark.git
+cd control-parameterization-benchmark
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r code\requirements.txt
+.\verify.ps1
+```
+
+On Linux or macOS:
+
+```bash
+git clone https://github.com/Adilbaygh/control-parameterization-benchmark.git
+cd control-parameterization-benchmark
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r code/requirements.txt
+bash verify.sh
+```
+
+`verify` runs five checks against the result files shipped in `results/`:
+
+1. **environment** — this interpreter against the one that produced `results/`;
+2. **18 unit tests** — the parameterizations, the transcription and the
+   analytic solutions;
+3. **27 equations against the code** — each displayed equation of the paper is
+   evaluated twice, once by `code/schemes.py` and once by a reference written
+   independently in `code/check_formulas.py` (Legendre values from
+   `scipy.special`, the Legendre derivative from the identity
+   `(1 - z²) P'ₖ(z) = k (P_{k-1}(z) - z Pₖ(z))`, the Runge–Kutta step spelt out
+   in full). An equation with no check fails the run;
+4. **35 quoted numbers against the result files** — every number the paper
+   states, as the paper rounds it;
+5. **the four tables** — rebuilt from `results/` and compared with
+   [`tables.md`](tables.md).
+
+## Reproducing the computation from scratch
+
+```powershell
+.\reproduce.ps1        # Windows, 20-30 minutes
+```
+
+```bash
+bash reproduce.sh         # Linux / macOS
+```
+
+This copies the published results aside, runs `code/run_experiments.py` and
+`code/make_figures.py`, compares the new numbers with the published ones value
+by value, and then runs the five checks again.
+
+`run_experiments.py` performs four self-tests before it writes anything, and
+writes nothing if any of them fails:
+
+| self-test | what it establishes | result |
+|---|---|---|
+| grid independence | halving the RK4 step moves a fixed control's cost by less than 10⁻¹² | 1.04 × 10⁻¹⁴ |
+| P1 analytic cost | the computed optimum matches ½ tanh 1 | 3.17 × 10⁻¹⁰ |
+| P2 terminal state | the minimum-time solution reaches the origin | 0 |
+| P3 zero demand | the optimum vanishes when the disturbance is switched off | 0 |
+
+**What should and should not change.** The package is deterministic: there is
+no randomness anywhere and no seed is set, because none is needed. Two runs on
+one machine give bit-identical files. Across machines, costs and horizons agree
+to at least 10.5 significant digits — the comparison is in
+[`results/reproducibility.md`](results/reproducibility.md), between the
+Windows run reported in the paper and the archived Linux run in
+`results/reference_runs/`. The **wall-clock columns are the exception**: they
+belong to the machine that produced them, so they will differ on yours, and
+the checks report that as a machine-dependent difference rather than a failure.
+
+## What is here
+
+```
+EQUATIONS.md          the 27 equations of the paper, as check_formulas.py reads them
+PARAMETERS.md         every declared constant, with its source
+MAPPING.md            which file and column each published number comes from
+tables.md             Tables 1-4 of the paper, rebuilt by code/build_tables.py
+verify.ps1 / .sh      the five checks, no recomputation
+reproduce.ps1 / .sh   full recomputation, then the checks
+
+code/
+  problems.py                 the three benchmark problems and their analytic solutions
+  schemes.py                  SLCP, PWC, PWL and the shared transcription
+  run_experiments.py          four self-tests, then every experiment -> results/
+  make_figures.py             results/ -> figures/
+  test_schemes.py             18 unit tests
+  build_tables.py             results/ -> tables.md
+  compare_runs.py             two runs -> results/reproducibility.md
+  check_environment.py        this interpreter vs the recorded one
+  check_formulas.py           the 27 equations vs the code
+  check_manuscript_numbers.py the 35 quoted numbers vs results/
+  check_tables_unchanged.py   rebuilds the tables and diffs them
+  diff_results.py             two result folders, value by value
+
+results/              CSV and JSON written by run_experiments.py
+  reproducibility.md  the cross-platform comparison quoted in the paper
+  reference_runs/     the archived Linux run used in that comparison
+figures/              the figures of the paper, drawn from results/
+```
+
+`code/make_figures.py` draws five figures; the paper uses four. `fig1` is not
+used, on merit rather than for space: at the order shown, all four curves lie
+on top of one another.
+
+## Scope and limits
+
+Three problems, one solver, one integrator, dynamics linear in the state, and
+a mesh that is uniform and fixed. Nothing here bears on what adaptive mesh
+refinement would achieve — that is what one does *after* choosing a
+parameterization, and this study is about the choice.
+
+## License and citation
+
+Code is released under the MIT license; see [`LICENSE`](LICENSE). The result
+files and figures may be reused under CC BY 4.0 with attribution to the paper.
+
+If you use this package, please cite the paper and, if you refer to the
+software itself, the archived release — see [`CITATION.cff`](CITATION.cff).

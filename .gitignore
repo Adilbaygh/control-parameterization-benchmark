@@ -1,0 +1,20 @@
+# virtual environments
+.venv/
+venv/
+env/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# produced by reproduce.ps1 / reproduce.sh
+results_as_published*/
+results/_rerun_backup_*/
+
+# editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

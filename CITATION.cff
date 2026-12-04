@@ -1,0 +1,69 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite both the paper and the archived release."
+title: "Control parameterization benchmark for constrained optimal control"
+abstract: >-
+  Reproducibility package for a benchmark study of three control
+  parameterizations - a shifted-Legendre expansion, a piecewise-constant mesh
+  and a piecewise-linear mesh - compared under an identical integrator, solver
+  and constraint grid on three optimal control problems, two of which have
+  closed-form solutions. Every number, table and figure of the paper is
+  produced by the scripts in this package.
+type: software
+license: MIT
+version: 1.0.0
+date-released: 2026-12-05
+repository-code: "https://github.com/Adilbaygh/control-parameterization-benchmark"
+keywords:
+  - optimal control
+  - direct transcription
+  - control parameterization
+  - path constraints
+  - actuator rate limit
+  - reproducible benchmark
+authors:
+  - family-names: Kudaybergenov
+    given-names: Adilbay
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Kazimbetova
+    given-names: Mukhabbad
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Embergenova
+    given-names: Gulsara
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Ispanova
+    given-names: Jadira
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Absametov
+    given-names: Bayram
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Nurullaev
+    given-names: Zhusipbay
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+  - family-names: Komekova
+    given-names: Gulzira
+    affiliation: "Karakalpak State University named after Berdakh, Nukus, Uzbekistan"
+preferred-citation:
+  type: conference-paper
+  title: >-
+    A Direct Computational Scheme for Constrained Optimal Control Problems:
+    Python Implementation and Benchmark Study
+  collection-title: >-
+    Proceedings of the International Conference on Applied Innovations in IT
+  volume: 14
+  issue: 5
+  year: 2026
+  authors:
+    - family-names: Kudaybergenov
+      given-names: Adilbay
+    - family-names: Kazimbetova
+      given-names: Mukhabbad
+    - family-names: Embergenova
+      given-names: Gulsara
+    - family-names: Ispanova
+      given-names: Jadira
+    - family-names: Absametov
+      given-names: Bayram
+    - family-names: Nurullaev
+      given-names: Zhusipbay
+    - family-names: Komekova
+      given-names: Gulzira

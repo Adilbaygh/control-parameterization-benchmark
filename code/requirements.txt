@@ -1,0 +1,6 @@
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+pytest>=7.4
+# check_layout.py only: it measures the typeset PDF, not the results
+pdfplumber>=0.11
