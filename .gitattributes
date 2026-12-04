@@ -1,0 +1,13 @@
+# Text files are stored with LF in the repository, whatever the platform.
+* text=auto eol=lf
+
+# The shell runners must keep LF or they will not run on Linux or macOS.
+*.sh    text eol=lf
+
+# PowerShell reads its own scripts best with CRLF on Windows; they also
+# carry a UTF-8 byte order mark, which Windows PowerShell 5.1 needs.
+*.ps1   text eol=crlf
+
+# Result files and figures are never line-ending converted.
+*.png   binary
+*.npz   binary
