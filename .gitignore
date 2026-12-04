@@ -10,8 +10,8 @@ __pycache__/
 .pytest_cache/
 
 # produced by reproduce.ps1 / reproduce.sh
-results_as_published*/
-results/_rerun_backup_*/
+rerun/
+.rerun_published/
 
 # editors and operating systems
 .vscode/

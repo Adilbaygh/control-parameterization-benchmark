@@ -5,15 +5,15 @@
 .DESCRIPTION
     Takes 20-30 minutes.
 
-      0  the published results/ are copied to results_as_published/
       1  code\run_experiments.py   four self-tests, then every experiment.
                                    Writes nothing if a self-test fails
       2  code\make_figures.py      the figures, from results/
       3  code\diff_results.py      published vs new, value by value
-      4  .\verify.ps1              the five checks
+      4  .\verify.ps1              the package against the published results
 
-    Only the wall-clock columns are expected to differ: they belong to the
-    machine that produced them.
+    The repository is left exactly as it was: the new run is put in rerun\
+    and the published results\ and figures\ are restored, so verify.ps1
+    keeps checking the run the paper reports.
 
 .PARAMETER Yes
     Skip the confirmation prompt.
@@ -58,7 +58,7 @@ if (-not $pyOk) {
 
 Write-Host ''
 Write-Host 'This recomputes every result in the package (20-30 minutes).' -ForegroundColor Yellow
-Write-Host 'The published files are copied to results_as_published\ first.'
+Write-Host 'Your repository is left unchanged; the new run goes into rerun\.'
 if (-not $Yes) {
     $answer = Read-Host 'Continue? (y/yes)'
     if ($answer -notmatch '^y') {
@@ -67,16 +67,24 @@ if (-not $Yes) {
     }
 }
 
-# --- 0  keep the published results -----------------------------------------
-$published = Join-Path $PSScriptRoot 'results_as_published'
-if (Test-Path -LiteralPath $published) {
-    Remove-Item -LiteralPath $published -Recurse -Force
+# --- 0  keep the published results and figures -----------------------------
+$rerun = Join-Path $PSScriptRoot 'rerun'
+$keep  = Join-Path $PSScriptRoot '.rerun_published'
+foreach ($d in @($rerun, $keep)) {
+    if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
 }
-New-Item -ItemType Directory -Path $published -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'results') -File |
-    Copy-Item -Destination $published -Force
-Write-Host ''
-Write-Host ('Published results kept in ' + $published) -ForegroundColor Green
+New-Item -ItemType Directory -Path $keep -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'results') -Destination (Join-Path $keep 'results') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'figures') -Destination (Join-Path $keep 'figures') -Recurse -Force
+
+function Restore-Published {
+    foreach ($n in @('results', 'figures')) {
+        $live = Join-Path $PSScriptRoot $n
+        if (Test-Path -LiteralPath $live) { Remove-Item -LiteralPath $live -Recurse -Force }
+        Move-Item -LiteralPath (Join-Path $keep $n) -Destination $live
+    }
+    Remove-Item -LiteralPath $keep -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # --- 1  the experiments ----------------------------------------------------
 Write-Host ''
@@ -91,7 +99,8 @@ Pop-Location
 $sw.Stop()
 Write-Host ('  ' + [math]::Round($sw.Elapsed.TotalMinutes, 1) + ' minutes')
 if ($rc -ne 0) {
-    Write-Host '  run_experiments.py failed; results/ was not changed.' -ForegroundColor Red
+    Write-Host '  run_experiments.py failed.' -ForegroundColor Red
+    Restore-Published
     exit 1
 }
 
@@ -106,40 +115,47 @@ $rc = $LASTEXITCODE
 Pop-Location
 if ($rc -ne 0) {
     Write-Host '  make_figures.py failed.' -ForegroundColor Red
+    Restore-Published
     exit 1
 }
+
+New-Item -ItemType Directory -Path $rerun -Force | Out-Null
+Move-Item -LiteralPath (Join-Path $PSScriptRoot 'results') -Destination (Join-Path $rerun 'results')
+Move-Item -LiteralPath (Join-Path $PSScriptRoot 'figures') -Destination (Join-Path $rerun 'figures')
+Restore-Published
 
 # --- 3  published vs new ---------------------------------------------------
 Write-Host ''
 Write-Host ('-' * 74) -ForegroundColor DarkGray
 Write-Host '  3/4  diff_results.py   (published run vs this run)' -ForegroundColor Cyan
 Write-Host ('-' * 74) -ForegroundColor DarkGray
-& $py -X utf8 -B (Join-Path $code 'diff_results.py') $published (Join-Path $PSScriptRoot 'results')
+& $py -X utf8 -B (Join-Path $code 'diff_results.py') (Join-Path $PSScriptRoot 'results') (Join-Path $rerun 'results')
 $diffCode = $LASTEXITCODE
 
 # --- 4  the checks ---------------------------------------------------------
 Write-Host ''
 Write-Host ('-' * 74) -ForegroundColor DarkGray
-Write-Host '  4/4  verify.ps1' -ForegroundColor Cyan
+Write-Host '  4/4  verify.ps1   (the package against the published results)' -ForegroundColor Cyan
 Write-Host ('-' * 74) -ForegroundColor DarkGray
 & (Join-Path $PSScriptRoot 'verify.ps1')
 $verifyCode = $LASTEXITCODE
 
 Write-Host ''
 Write-Host ('=' * 74)
+Write-Host ('The new run is in ' + $rerun + '; results and figures are the published ones.')
 if ($diffCode -eq 0 -and $verifyCode -eq 0) {
-    Write-Host 'Reproduced: this machine gives the published numbers.' -ForegroundColor Green
-    Write-Host ('You can delete ' + $published)
+    Write-Host 'Reproduced: nothing the paper relies on moved on this machine.' -ForegroundColor Green
     exit 0
 }
 if ($diffCode -ne 0) {
     Write-Host 'Some values moved; the list is above.' -ForegroundColor Yellow
-    Write-Host 'Wall-clock columns are expected to move. Anything else is not,'
-    Write-Host 'and we would like to hear about it - please open an issue with'
-    Write-Host 'the output of code\check_environment.py.'
+    Write-Host 'Wall-clock columns always differ, and on another machine the'
+    Write-Host 'trajectory-error norms and the iteration counts move by percent -'
+    Write-Host 'the paper does not quote them to that precision. Anything else we'
+    Write-Host 'would like to hear about: please open an issue with the output of'
+    Write-Host 'code\check_environment.py.'
 }
 if ($verifyCode -ne 0) {
     Write-Host 'A check failed; see the messages above.' -ForegroundColor Red
 }
-Write-Host ('The published results are still in ' + $published)
 exit 1

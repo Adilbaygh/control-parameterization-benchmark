@@ -77,9 +77,10 @@ bash verify.sh
 bash reproduce.sh         # Linux / macOS
 ```
 
-This copies the published results aside, runs `code/run_experiments.py` and
-`code/make_figures.py`, compares the new numbers with the published ones value
-by value, and then runs the five checks again.
+This runs `code/run_experiments.py` and `code/make_figures.py`, puts the new
+run in `rerun/`, restores the published `results/` and `figures/` so the
+repository is left exactly as it was, compares the two value by value, and
+runs the five checks again.
 
 `run_experiments.py` performs four self-tests before it writes anything, and
 writes nothing if any of them fails:
@@ -97,9 +98,25 @@ one machine give bit-identical files. Across machines, costs and horizons agree
 to at least 10.5 significant digits — the comparison is in
 [`results/reproducibility.md`](results/reproducibility.md), between the
 Windows run reported in the paper and the archived Linux run in
-`results/reference_runs/`. The **wall-clock columns are the exception**: they
-belong to the machine that produced them, so they will differ on yours, and
-the checks report that as a machine-dependent difference rather than a failure.
+`results/reference_runs/`.
+
+Three groups of numbers behave differently when you re-run on your own
+machine, and `code/diff_results.py` reports them separately:
+
+- **wall-clock columns** belong to the machine that produced them and always
+  differ;
+- **trajectory-error norms and iteration counts** — `err_u_L2`, `err_x_L2`,
+  `nit` and the like — move by whole percent. The cost is quadratic in the
+  solution near an optimum, so a cost that agrees in the eleventh digit pins
+  the solution itself down only to about 10⁻⁶. The paper quotes these to one
+  or two significant figures for exactly that reason;
+- **everything the paper quotes** — costs, horizons, switch times, the errors
+  against them, the attained rate and its violation — must agree, and
+  `diff_results.py` says so in one line.
+
+Quantities sitting at the integrator's floor, about 10⁻¹¹, or at machine
+precision can move in their last digit between machines; that is the floor
+itself moving, not the scheme.
 
 ## What is here
 
@@ -109,7 +126,8 @@ PARAMETERS.md         every declared constant, with its source
 MAPPING.md            which file and column each published number comes from
 tables.md             Tables 1-4 of the paper, rebuilt by code/build_tables.py
 verify.ps1 / .sh      the five checks, no recomputation
-reproduce.ps1 / .sh   full recomputation, then the checks
+reproduce.ps1 / .sh   full recomputation into rerun/, then the comparison
+                      and the checks
 
 code/
   problems.py                 the three benchmark problems and their analytic solutions
