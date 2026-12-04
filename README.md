@@ -37,7 +37,7 @@ cd control-parameterization-benchmark
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r code\requirements.txt
-.\verify.ps1
+python main.py
 ```
 
 On Linux or macOS:
@@ -48,10 +48,11 @@ cd control-parameterization-benchmark
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r code/requirements.txt
-bash verify.sh
+python main.py
 ```
 
-`verify` runs five checks against the result files shipped in `results/`:
+`python main.py` runs five checks against the result files shipped in
+`results/` and recomputes nothing:
 
 1. **environment** — this interpreter against the one that produced `results/`;
 2. **18 unit tests** — the parameterizations, the transcription and the
@@ -69,12 +70,8 @@ bash verify.sh
 
 ## Reproducing the computation from scratch
 
-```powershell
-.\reproduce.ps1        # Windows, 20-30 minutes
 ```
-
-```bash
-bash reproduce.sh         # Linux / macOS
+python main.py reproduce
 ```
 
 This runs `code/run_experiments.py` and `code/make_figures.py`, puts the new
@@ -118,6 +115,22 @@ Quantities sitting at the integrator's floor, about 10⁻¹¹, or at machine
 precision can move in their last digit between machines; that is the floor
 itself moving, not the scheme.
 
+## Everything `main.py` can do
+
+```
+python main.py                 the checks, about a minute
+python main.py reproduce       recompute everything, 20-30 minutes
+python main.py env             what interpreter and libraries are in use
+python main.py experiments     only code/run_experiments.py
+python main.py figures         only code/make_figures.py
+python main.py tables          rebuild tables.md from results/
+```
+
+It returns 0 when every step passes and 1 otherwise, so it can be used in a
+continuous-integration job as it stands. `verify.ps1`, `verify.sh`,
+`reproduce.ps1` and `reproduce.sh` are one-line wrappers around it for people
+who prefer a shell script.
+
 ## What is here
 
 ```
@@ -125,9 +138,10 @@ EQUATIONS.md          the 27 equations of the paper, as check_formulas.py reads 
 PARAMETERS.md         every declared constant, with its source
 MAPPING.md            which file and column each published number comes from
 tables.md             Tables 1-4 of the paper, rebuilt by code/build_tables.py
-verify.ps1 / .sh      the five checks, no recomputation
-reproduce.ps1 / .sh   full recomputation into rerun/, then the comparison
-                      and the checks
+main.py               the one entry point: verify, reproduce, env, figures,
+                      experiments, tables
+verify.ps1 / .sh      thin wrappers for `python main.py verify`
+reproduce.ps1 / .sh   thin wrappers for `python main.py reproduce`
 
 code/
   problems.py                 the three benchmark problems and their analytic solutions
