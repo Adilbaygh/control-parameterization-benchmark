@@ -1,0 +1,37 @@
+# Runs the package's own checks on every push and pull request.
+#
+# All five checks read the result files shipped in results/ and recompute
+# nothing, so they are machine-independent and this job is a public, automatic
+# statement that the code, the results and the numbers in the paper agree.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install the dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r code/requirements.txt
+
+      - name: Report the environment
+        run: python main.py env
+
+      - name: Verify
+        run: python main.py verify

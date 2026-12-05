@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
@@ -90,16 +91,20 @@ def main():
         row += [f"{float(p1[(s, M)]['seconds_median']):.1f}" for s in SCHEMES]
         body.append(row)
     nit = sorted({int(p1[("SLCP", M)]["nit"]) for M in M_GRID if M >= 4})
+    nit_pwl = sorted({int(p1[("PWL", M)]["nit"]) for M in M_GRID if M >= 4})
+    plateau = max(float(p1[("SLCP", M)]["err_cost"]) for M in M_GRID if M >= 6)
     lines += table(
         "Table 1: P1, scalar linear-quadratic regulator. Cost error ΔJ = |J − J*| "
         "against the closed-form optimum J* = ½ tanh 1, and solver time. The "
         "control bound is inactive. N is the number of decision variables; PWL "
         "uses N + 1.",
-        ["M", "N", "ΔJ SLCP", "ΔJ PWC", "ΔJ PWL", "t SLCP", "t PWC", "t PWL"],
+        ["M", "N", "ΔJ SLCP", "ΔJ PWC", "ΔJ PWL", "t SLCP, s", "t PWC, s", "t PWL, s"],
         body,
-        f"The Legendre error stops improving at M = 6: 1.05 × 10⁻¹¹ is the "
-        f"fixed-step RK4 floor, not a property of the parameterisation. SLSQP "
-        f"takes {nit[0]} iterations for SLCP at every M ≥ 4; PWL needs 22 to 37.")
+        f"The Legendre error stops improving at M = 6 and stays at "
+        f"{sci(plateau)}: that level is set by the convergence tolerance of the "
+        f"solver, not by the integrator and not by the basis. SLSQP takes "
+        f"{nit[0]} iterations for SLCP at every M ≥ 4; PWL needs "
+        f"{nit_pwl[0]} to {nit_pwl[-1]}.")
 
     # ---- Table 2 : P2 -----------------------------------------------------
     body = []
@@ -108,6 +113,9 @@ def main():
         row += [sci(p2[(s, M)]["err_horizon"]) for s in SCHEMES]
         row += [sci(p2[(s, M)]["err_switch"]) for s in SCHEMES]
         body.append(row)
+    term_worst = max(float(p2[(sc, M)]["terminal_violation"]) for sc in SCHEMES
+                     for M in M_GRID)
+    sw_pwc = max(float(p2[("PWC", M)]["err_switch"]) for M in M_GRID)
     lines += table(
         "Table 2: P2, minimum-time double integrator. Errors ΔT = |T − T*| and "
         "Δt_s = |t_s − t_s*| against T* = 2 and t_s* = 1. The control bound is "
@@ -116,11 +124,58 @@ def main():
         ["M", "N", "ΔT SLCP", "ΔT PWC", "ΔT PWL",
          "Δt_s SLCP", "Δt_s PWC", "Δt_s PWL"],
         body,
-        "Terminal constraints are met to at most 2 × 10⁻¹¹ in every row. The "
-        "switching-time error does not fall below about 2 × 10⁻⁴ for PWC: it is "
-        "read from a sign change of a piecewise-constant control.")
+        f"Terminal constraints are met to at most {sci(term_worst, 1)} in every "
+        f"row. Every M here is even, so the mesh of the piecewise-constant "
+        f"scheme has a node at the switch and the basis contains the optimum; "
+        f"Table 3 reports what happens when it does not. Its switching-time "
+        f"error is {sci(sw_pwc, 2)} at every order, which is the resolution of "
+        f"the 4001-point grid the switch is read from, not an error of the "
+        f"scheme.")
 
-    # ---- Table 3 : P3 -----------------------------------------------------
+    # ---- Table 3 : does the mesh contain the switch? ----------------------
+    par_path = RESULTS / "p2_parity.csv"
+    if par_path.exists():
+        par = load("p2_parity.csv")
+        body = [[r["M"], r["parity"], r["n_params"],
+                 sci(r["err_horizon"]), sci(r["err_switch"])]
+                for r in sorted(par.values(), key=lambda r: int(r["M"]))]
+        even = [float(r["err_horizon"]) for r in par.values()
+                if r["parity"] == "even"]
+        odds = sorted(((int(r["M"]), float(r["err_horizon"]))
+                       for r in par.values() if r["parity"] == "odd"))
+
+        def odd_order(key):
+            """Least-squares slope of log(error) against log(M), odd orders."""
+            pts = sorted((int(r["M"]), float(r[key])) for r in par.values()
+                         if r["parity"] == "odd")
+            n = len(pts)
+            xs = [math.log(m) for m, _ in pts]
+            ys = [math.log(v) for _, v in pts]
+            mx, my = sum(xs) / n, sum(ys) / n
+            num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+            return -num / sum((x - mx) ** 2 for x in xs)
+
+        order = odd_order("err_horizon")
+        order_sw = odd_order("err_switch")
+        lines += table(
+            "Table 3: P2, piecewise-constant mesh at even and at odd order. The "
+            "time-optimal control switches at the midpoint of the horizon, which "
+            "is a mesh point when M is even and interior to an interval when it "
+            "is odd.",
+            ["M", "mesh", "N", "ΔT", "Δt_s"],
+            body,
+            f"With a node at the switch the basis contains the optimum and the "
+            f"horizon error is at the solver's own resolution, at most "
+            f"{sci(max(even))}. Without one the same scheme converges at order "
+            f"{order:.1f}: {sci(odds[0][1])} at M = {odds[0][0]} and "
+            f"{sci(odds[-1][1])} at M = {odds[-1][0]}, a fitted slope of "
+            f"M^-{order:.2f}. The switching time itself converges one order "
+            f"more slowly, at M^-{order_sw:.2f}, because the horizon is "
+            f"stationary with respect to the switch location. Nothing about "
+            f"the parameterisation changes between the two halves of this "
+            f"table.")
+
+    # ---- Table 4 : P3 -----------------------------------------------------
     body = []
     for M in M_GRID:
         row = [str(M), p3[("SLCP", M)]["n_params"]]
@@ -129,50 +184,71 @@ def main():
             row += [f"{float(p3[(s, M)]['max_abs_rate']):.4f}",
                     sci(p3[(s, M)]["rate_violation"], 1)]
         body.append(row)
+    below = [(M, float(p3[("PWC", M)]["cost"])) for M in M_GRID
+             if float(p3[("PWC", M)]["cost"]) < ref["reference_cost"]]
+    below_text = ", ".join(f"M = {M} with J = {c:.7f}" for M, c in below)
     lines += table(
-        "Table 3: P3, delayed integrator with a rate limit R = 0.6. Cost error "
+        "Table 4: P3, delayed integrator with a rate limit R = 0.6. Cost error "
         f"against the reference J_ref = {ref['reference_cost']:.9f} "
         f"(uncertainty {sci(ref['reference_uncertainty'])}), the largest control "
-        "rate attained, and its violation of the limit — both measured on a grid "
+        "rate attained, and its violation of the limit – both measured on a grid "
         "of 4001 points, not at the constraint nodes.",
         ["M", "N", "ΔJ SLCP", "ΔJ PWC", "ΔJ PWL",
          "max u̇ SLCP", "viol SLCP", "max u̇ PWL", "viol PWL"],
         body,
-        "PWC is omitted from the rate columns because it has no derivative: the "
-        "quantity its constraint bounds is the jump between successive intervals, "
-        "a relaxation of |u̇| ≤ R — which is why its cost lies below J_ref for "
-        "M = 16, 24 and 32 (0.1197634, 0.1200063, 0.1201727). N is the number of "
-        "decision variables; PWL uses N + 1.")
+        f"PWC is omitted from the rate columns because it has no derivative: "
+        f"the quantity its constraint bounds is the jump between successive "
+        f"intervals, a relaxation of |u̇| ≤ R – which is why its cost lies "
+        f"below J_ref at {below_text}. N is the number of decision variables; "
+        f"PWL uses N + 1.")
 
-    # ---- Table 4 : node sweep --------------------------------------------
+    # ---- Table 5 : node sweep --------------------------------------------
     body = []
+    ZERO = 1e-12       # below this a violation is round-off, not an excursion
+    omitted = sorted({int(r["M"]) for r in sweep
+                      if all(float(q["rate_violation"]) < ZERO
+                             for q in sweep if int(q["M"]) == int(r["M"]))})
     for r in sweep:
-        if int(r["M"]) == 16:
-            continue          # the limit is not active at this order
+        if int(r["M"]) in omitted:
+            continue          # no excursion at this order at any Q
         body.append([r["M"], r["Q"], f"{float(r['nodes_per_dof']):.0f}",
                      f"{float(r['max_abs_rate']):.6f}",
                      sci(r["rate_violation"], 2),
                      f"{float(r['violation_pct_of_R']):.2f}",
                      f"{float(r['cost']):.7f}"])
+    def fitted_slope(M):
+        pts = sorted((float(r["Q"]), float(r["rate_violation"])) for r in sweep
+                     if int(r["M"]) == M and float(r["rate_violation"]) >= ZERO)
+        n = len(pts)
+        xs = [math.log(q) for q, _ in pts]
+        ys = [math.log(v) for _, v in pts]
+        mx, my = sum(xs) / n, sum(ys) / n
+        num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+        return num / sum((x - mx) ** 2 for x in xs)
+
+    shown = sorted({int(r["M"]) for r in sweep if int(r["M"]) not in omitted})
+    slope_text = " and ".join(
+        "Q" + f"{fitted_slope(M):.2f}".replace(".", "·").translate(SUPERSCRIPT)
+        + f" for M = {M}" for M in shown)
     lines += table(
-        "Table 4: P3, Legendre parameterisation: the effect of imposing the rate "
+        "Table 5: P3, Legendre parameterisation: the effect of imposing the rate "
         "limit at more nodes. The order M is held fixed and the node count Q is "
         "raised sixteenfold.",
         # no "|" inside a cell: it is the column separator
         ["M", "Q", "Q/N", "max u̇", "violation", "% of R", "J"],
         body,
-        "At M = 16 the limit is not active (max u̇ = 0.5929) and no violation "
-        "occurs at any Q; those rows are omitted. The violation falls as "
-        "Q⁻²·⁰⁶ (M = 24) and Q⁻²·¹⁷ (M = 32) and the attained cost rises "
-        "monotonically as it does.")
+        f"At M = {', '.join(str(m) for m in omitted)} the control rate reaches "
+        f"the limit but never passes it at any Q, to within round-off; those "
+        f"rows are omitted. The violation falls as {slope_text}, and the "
+        f"attained cost rises monotonically as it does.")
 
     out = MANUSCRIPT / "tables.md"
     # newline="\n" on every platform: the file is compared byte for byte
     # by check_tables_unchanged.py, and Windows would otherwise write CRLF
     out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"written to {out}")
-    print(f"Table 1: {len(M_GRID)} rows | Table 2: {len(M_GRID)} rows | "
-          f"Table 3: {len(M_GRID)} rows | Table 4: {len(body)} rows")
+    n_tables = sum(1 for ln in lines if ln.startswith("**Table "))
+    print(f"{n_tables} tables, {sum(1 for ln in lines if ln.startswith('| ') and '---' not in ln) - n_tables} data rows")
 
 
 if __name__ == "__main__":

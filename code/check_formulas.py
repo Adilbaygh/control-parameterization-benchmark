@@ -87,11 +87,11 @@ GRID = np.linspace(0.05, 0.95, 181)          # away from z = +-1 for (23)
 def _(tex):
     par = S.PWL(8)
     c = np.linspace(-0.4, 0.6, par.n_params)
-    xT, run, _ = S._propagate(P3, par, c, P3.T, 400)
+    xT, run, _, _ = S._propagate(P3, par, c, P3.T, 400)
     assembled = run + P3.terminal_cost(xT)
     # `solve` reports exactly this sum for a fixed-horizon problem
     r = S.solve(P3, S.PWL(6), n_steps=200)
-    xT2, run2, _ = S._propagate(P3, S.PWL(6), r.c, r.horizon, 200)
+    xT2, run2, _, _ = S._propagate(P3, S.PWL(6), r.c, r.horizon, 200)
     assert close(r.cost, run2 + P3.terminal_cost(xT2)) < 1e-12
     assert P1.terminal_cost(np.array([0.3])) == 0.0      # phi = 0 for P1
     return f"cost = running + terminal, to {close(assembled, assembled):.0e}"
@@ -105,7 +105,7 @@ def _(tex):
 @check(3, "x(0) = x0")
 def _(tex):
     for p, x0 in ((P1, [1.0]), (P2, [1.0, 0.0]), (P3, [0.0])):
-        _, _, traj = S._propagate(p, S.PWC(2), np.zeros(2), p.T or 2.0, 8)
+        _, _, traj, _ = S._propagate(p, S.PWC(2), np.zeros(2), p.T or 2.0, 8)
         assert close(traj[0, :p.nx], x0) == 0.0, p.name
     return "the first row of every trajectory is x0"
 
@@ -144,8 +144,7 @@ def _(tex):
     assert P3.u_history(-1.0) == 0.0
     # `_propagate` uses a zero pre-history; the manuscript says so in (18)
     par = S.PWC(1)
-    _, _, traj = S._propagate(P3, par, np.array([1.0]), P3.T, 240)
-    s = np.linspace(0.0, 1.0, traj.shape[0])
+    _, _, traj, s = S._propagate(P3, par, np.array([1.0]), P3.T, 240)
     before = traj[s < P3.delay / P3.T - 1e-9, 0]
     d_before = P3.demand(s[s < P3.delay / P3.T - 1e-9] * P3.T)
     # before t = tau the state moves only under the demand, not under u
@@ -400,7 +399,7 @@ def _(tex):
 @check(27, "the transcribed objective")
 def _(tex):
     r3 = S.solve(P3, S.PWL(6), n_steps=200)
-    xT, run, _ = S._propagate(P3, S.PWL(6), r3.c, r3.horizon, 200)
+    xT, run, _, _ = S._propagate(P3, S.PWL(6), r3.c, r3.horizon, 200)
     assert close(r3.cost, run + P3.terminal_cost(xT)) < 1e-12
     r2 = S.solve(P2, S.PWC(16), n_steps=400)
     assert close(r2.cost, r2.horizon) == 0.0
@@ -413,6 +412,18 @@ def _(tex):
 # the Runge-Kutta step of (2), (7) and (26), written out from the manuscript
 # ---------------------------------------------------------------------------
 def _rk4_agreement():
+    """An RK4 written from the manuscript, compared with ``_propagate``.
+
+    The dynamics, the running cost, the delay with its zero history and every
+    Runge-Kutta stage are written out here rather than imported, so the two
+    sides agree only if (26) is implemented as the manuscript states it.
+
+    The step boundaries are the one thing taken from the method under test:
+    both sides must integrate over the same pieces, because a step that
+    crosses a jump in the control or in the demand is wrong at first order
+    and the comparison would then measure that, not the formula.  Each side
+    builds its own stage times and its own right-hand side on those pieces.
+    """
     par, n = S.PWL(9), 37
     c = np.linspace(-0.7, 0.9, par.n_params)
     worst = 0.0
@@ -433,16 +444,18 @@ def _rk4_agreement():
             dl = p.running_cost(s * T, x, u(s))
             return np.concatenate([T * dx, [T * dl]])
 
-        h = 1.0 / n
+        edges = S._step_grid(S._breakpoints(p, par, T), n)
         z = np.concatenate([np.asarray(p.x0, dtype=float), [0.0]])   # z(0)
-        for i in range(n):
-            s0, sm, s1 = i * h, (i + 0.5) * h, (i + 1) * h
+        for a, b in zip(edges[:-1], edges[1:]):
+            h = b - a
+            eps = 1e-12 * h
+            s0, sm, s1 = a + eps, 0.5 * (a + b), b - eps
             k1 = rhs(s0, z)
             k2 = rhs(sm, z + 0.5 * h * k1)
             k3 = rhs(sm, z + 0.5 * h * k2)
             k4 = rhs(s1, z + h * k3)
             z = z + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
-        xT, run, _ = S._propagate(p, par, c, T, n)
+        xT, run, _, _ = S._propagate(p, par, c, T, n)
         worst = max(worst, close(np.append(xT, run), z, rel=True))
     assert worst < 1e-12, f"_propagate differs from (26) by {worst:.2e}"
     return f"an independent RK4 of (26) agrees with _propagate to {worst:.1e}"

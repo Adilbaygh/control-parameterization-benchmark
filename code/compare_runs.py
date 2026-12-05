@@ -126,6 +126,51 @@ def fmt_digits(d):
     return "identical" if math.isinf(d) else f"{d:.1f}"
 
 
+def env_phrase(here, there):
+    """Say, from the two environment records, what actually differs."""
+    def short_os(p):
+        p = str(p)
+        for name in ("Windows", "Linux", "Darwin", "macOS"):
+            if p.startswith(name):
+                return name
+        return p.split("-")[0]
+
+    bits = []
+    if short_os(here.get("platform")) != short_os(there.get("platform")):
+        bits.append("two operating systems")
+    if here.get("python") != there.get("python"):
+        a, b = str(here["python"]), str(there["python"])
+        same_minor = a.split(".")[:2] == b.split(".")[:2]
+        bits.append("two CPython patch releases" if same_minor
+                    else "two CPython minor versions")
+    libs = [n for n, k in (("NumPy", "numpy"), ("SciPy", "scipy"))
+            if here.get(k) != there.get(k)]
+    if libs:
+        bits.append(" and ".join(libs) + " releases that differ"
+                    if len(libs) == 1 else "different NumPy and SciPy releases")
+    same = []
+    if short_os(here.get("platform")) == short_os(there.get("platform")):
+        same.append("the same operating system")
+    if here.get("python") == there.get("python"):
+        same.append("the same CPython release")
+    if here.get("numpy") == there.get("numpy") and here.get("scipy") == there.get("scipy"):
+        same.append("the same NumPy and SciPy releases")
+    differs = ("" if not bits else
+               bits[0] if len(bits) == 1 else
+               ", ".join(bits[:-1]) + " and " + bits[-1])
+    return {"differs": differs, "same": " and ".join(same)}
+
+
+def env_sentence(here, there):
+    """The same thing as one phrase, for the markdown report."""
+    e = env_phrase(here, there)
+    if not e["differs"]:
+        return ("on the same interpreter and the same library versions, so this "
+                "comparison shows determinism and not portability")
+    tail = f" (but {e['same']})" if e["same"] else ""
+    return f"across {e['differs']}{tail}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--archived", default=None,
@@ -135,20 +180,34 @@ def main():
     if args.archived:
         archived = Path(args.archived)
     else:
-        roots = sorted((RESULTS / "reference_runs").glob("*"))
+        roots = [d for d in (RESULTS / "reference_runs").glob("*")
+                 if (d / "environment.json").is_file()]
         if not roots:
             raise SystemExit("no archived run found under results/reference_runs/")
-        archived = roots[0]
+        # the newest archive, by the timestamp the run itself recorded: an
+        # older one may predate a change to the code and would be compared
+        # against values it never produced
+        def stamp(d):
+            e = json.loads((d / "environment.json").read_text(encoding="utf-8"))
+            return (e.get("timestamp_utc", ""), d.name)
+        archived = max(roots, key=stamp)
+        if len(roots) > 1:
+            print(f"{len(roots)} archived runs; using the newest, {archived.name}")
 
     here_env = json.loads((RESULTS / "environment.json").read_text(encoding="utf-8"))
     there_env = json.loads((archived / "environment.json").read_text(encoding="utf-8"))
 
     lines = []
     w = lines.append
+    max_counter_drift = 0
     w("# Reproducibility across environments\n")
     w("This file is written by `code/compare_runs.py`; no number in it is typed")
     w("by hand. It compares the result files currently in `results/` against the")
-    w(f"archived run in `{archived.relative_to(RESULTS.parent).as_posix()}`.\n")
+    try:
+        shown = archived.resolve().relative_to(RESULTS.parent.resolve()).as_posix()
+    except ValueError:
+        shown = archived.name
+    w(f"archived run in `{shown}`.\n")
 
     w("## The two environments\n")
     w("| | this run | archived run |")
@@ -156,7 +215,7 @@ def main():
     for key, label in (("platform", "platform"), ("python", "Python"),
                        ("numpy", "NumPy"), ("scipy", "SciPy"),
                        ("timestamp_utc", "run at (UTC)")):
-        w(f"| {label} | {here_env.get(key, '—')} | {there_env.get(key, '—')} |")
+        w(f"| {label} | {here_env.get(key, '–')} | {there_env.get(key, '–')} |")
     w("")
     w("Wall-clock timings are **not** compared: they belong to the machine that")
     w("produced them. Everything else must agree.\n")
@@ -186,7 +245,7 @@ def main():
     w(f"Two thresholds are applied. Values below {FLOOR:.0e} are at the")
     w("integrator's or the solver's own floor and have no significant digits")
     w("left to agree in. Trajectory errors are held to a second, coarser")
-    w("threshold — the *solution resolution*, quoted under each table: near an")
+    w("threshold – the *solution resolution*, quoted under each table: near an")
     w("optimum the cost is quadratic in the solution, so a cost that agrees to")
     w("an absolute delta pins the solution down only to about the square root")
     w("of that delta. Both counts appear in the last column.\n")
@@ -197,7 +256,7 @@ def main():
         if a.keys() != b.keys():
             raise SystemExit(f"{f}: the two runs do not cover the same grid")
         deg = degenerate_rows(a, b)
-        w(f"### `{f}` — {len(a)} rows"
+        w(f"### `{f}` – {len(a)} rows"
           + (f", {len(deg)} of them with the cost error already at the floor" if deg else "")
           + "\n")
         w("| column | compared | matching digits (worst) | worst row | at floor |")
@@ -209,8 +268,8 @@ def main():
             n, d, k, x, y, floor = res
             if n == 0 and floor == 0:
                 continue
-            row = f"{k[0]} M={k[1]}" if k else "—"
-            w(f"| `{col}` | {n} | {fmt_digits(d) if n else '—'} | {row} | {floor} |")
+            row = f"{k[0]} M={k[1]}" if k else "–"
+            w(f"| `{col}` | {n} | {fmt_digits(d) if n else '–'} | {row} | {floor} |")
             if n:
                 if col in PRIMARY:
                     primary_worst = min(primary_worst, d)
@@ -225,6 +284,11 @@ def main():
             if ds:
                 parts.append(f"`{col}` by at most {max(ds)}")
         w("Solver counters differ: " + ", ".join(parts) + ".")
+        for col in ("nit", "nfev", "success"):
+            ds = [abs(int(float(a[k][col])) - int(float(b[k][col])))
+                  for k in a if a[k].get(col) and b[k].get(col)]
+            if ds:
+                max_counter_drift = max(max_counter_drift, max(ds))
         w("")
         w(f"Solution resolution between the two runs: **{res_floor:.1e}** "
           "(the square root of the largest absolute cost disagreement). "
@@ -257,26 +321,49 @@ def main():
     w("")
     w("Read the table as *matching significant digits, worst case over all rows*.\n")
     w("What this says:\n")
-    w(f"* **Costs and horizons agree to at least {fmt_digits(primary_worst)} significant")
-    w("  digits** on every row of every problem, across two operating systems, two")
-    w("  CPython minor versions and two NumPy/SciPy releases. That is the number the")
-    w("  manuscript rests on: it is the quantity each scheme is being judged by.")
-    w("* Error measures derived from the cost agree to 7-9 digits on P2 and P3. On P1")
-    w("  they agree to fewer, because there the errors themselves are within a few")
-    w("  decades of the floor: an error of 1e-11 has no digits left to reproduce.")
+    agree = ("are bit-identical" if math.isinf(primary_worst)
+             else f"agree to at least {fmt_digits(primary_worst)} significant digits")
+    w(f"* **Costs and horizons {agree}** on every row of every problem,")
+    w(f"  {env_sentence(here_env, there_env)}. That is the quantity each scheme")
+    w("  is judged by, and it is the one the manuscript rests on.")
+    w("* Error measures derived from the cost are reported in the same way in the")
+    w("  per-file tables above; where a value sits at the floor it has no significant")
+    w("  digits left to reproduce and is counted separately rather than averaged in.")
     w("* Trajectory L2 and Linf errors are limited by the solution resolution quoted")
     w("  above, not by the agreement of the cost. Near an optimum the cost is")
     w("  quadratic in the solution, so costs matching to ~1e-11 absolute fix the")
     w("  solution only to ~1e-6. Trajectory errors of that size are reported to one")
     w("  or two significant figures in the manuscript, and are not claimed to more.")
-    w("* Solver iteration counts are identical on P1 and P3; on P2, whose free")
-    w("  horizon makes the NLP harder, `nit` differs by at most one.\n")
+    w(f"* Solver counters over all three problems differ by at most "
+      f"{max_counter_drift} between the two runs.\n")
     w("Nothing in the study's conclusions depends on a digit that does not")
     w("reproduce: the three findings are separations of one to six orders of")
     w("magnitude.\n")
 
     out = RESULTS / "reproducibility.md"
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8",
+                   newline="\n")
+
+    # a machine-readable twin, so that the manuscript can state the result of
+    # this comparison without anyone typing it
+    (RESULTS / "reproducibility.json").write_text(
+        json.dumps({
+            "archived_run": shown,
+            "here": here_env,
+            "there": there_env,
+            "environment_phrase": env_sentence(here_env, there_env),
+            "environment_differs": env_phrase(here_env, there_env)["differs"],
+            "environment_same": env_phrase(here_env, there_env)["same"],
+            "primary_digits": (None if math.isinf(primary_worst)
+                               else round(primary_worst, 1)),
+            "primary_bit_identical": bool(math.isinf(primary_worst)),
+            "derived_digits": (None if math.isinf(derived_worst)
+                               else round(derived_worst, 1)),
+            "self_tests_identical": bool(all(
+                c1["value"] == c2["value"] for c1, c2 in zip(s_here, s_there))),
+            "self_test_count": len(s_here),
+            "max_counter_drift": max_counter_drift,
+        }, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"written to {out}")
     print(f"primary quantities agree to {fmt_digits(primary_worst)} significant digits")
     print(f"derived quantities above {FLOOR:.0e} agree to {fmt_digits(derived_worst)}")

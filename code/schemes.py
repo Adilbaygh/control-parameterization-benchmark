@@ -96,6 +96,11 @@ class SLCP:
     def rate_matrix(self, nodes):
         return self._dbasis(nodes)
 
+    def breakpoints(self):
+        """Normalised times where this basis is not smooth: none, it is a
+        polynomial."""
+        return np.empty(0)
+
     def initial_guess(self):
         c = np.zeros(self.M)
         c[0] = 0.0
@@ -152,6 +157,10 @@ class PWC:
             D[i, i + 1] = float(self.M)
         return D
 
+    def breakpoints(self):
+        """The mesh points, where the control jumps."""
+        return np.arange(1, self.M) / float(self.M)
+
     def initial_guess(self):
         return np.zeros(self.M)
 
@@ -201,6 +210,10 @@ class PWL:
             D[i, i + 1] = float(self.M)
         return D
 
+    def breakpoints(self):
+        """The mesh points, where the slope of the control jumps."""
+        return np.arange(1, self.M) / float(self.M)
+
     def initial_guess(self):
         return np.zeros(self.M + 1)
 
@@ -208,52 +221,118 @@ class PWL:
 # ---------------------------------------------------------------------------
 # propagation
 # ---------------------------------------------------------------------------
+def _breakpoints(problem, param, T):
+    """Normalised times in [0, 1] at which the integrand is not smooth.
+
+    Three things can break smoothness: the parameterisation itself (a
+    piecewise-constant control jumps at its mesh, a piecewise-linear one
+    changes slope there), the same mesh seen through the input delay, and a
+    jump in the dynamics (the demand step of P3).  A Runge-Kutta step that
+    straddles one of these is wrong at first order in the step, which is far
+    larger than the error the method is supposed to make, so the integrator
+    splits the interval here instead of stepping over it.
+    """
+    bps = {0.0, 1.0}
+    mesh = np.atleast_1d(param.breakpoints())
+    bps.update(float(b) for b in mesh)
+
+    tau_n = problem.delay / T if problem.delay > 0 else 0.0
+    if tau_n > 0.0:
+        if tau_n < 1.0:
+            bps.add(float(tau_n))          # the control history ends here
+        for b in mesh:
+            shifted = float(b) + tau_n
+            if shifted < 1.0:
+                bps.add(shifted)
+
+    for t in problem.dynamics_breakpoints():
+        sb = float(t) / T
+        if 0.0 < sb < 1.0:
+            bps.add(sb)
+
+    out = np.array(sorted(b for b in bps if 0.0 <= b <= 1.0))
+    # drop points that coincide to within rounding, so no interval is empty
+    keep = np.concatenate([[True], np.diff(out) > 1e-12])
+    return out[keep]
+
+
+def _step_grid(bps, n_steps):
+    """Step boundaries: no step crosses a breakpoint, about `n_steps` in all."""
+    edges = [bps[0]]
+    for a, b in zip(bps[:-1], bps[1:]):
+        k = max(1, int(round((b - a) * n_steps)))
+        edges.extend(a + (b - a) * np.arange(1, k + 1) / k)
+    out = np.array(edges)
+    out[-1] = bps[-1]
+    return out
+
+
 def _propagate(problem, param, c, T, n_steps):
     """RK4 on the augmented state [x; running cost], in normalised time.
 
+    The grid is uniform inside each smooth piece and never steps over a
+    breakpoint; `_breakpoints` says where those are.  Stage times at the two
+    ends of a step are nudged a relative 1e-12 into its interior, so a stage
+    always takes the control and the dynamics of the piece it belongs to and
+    never the value from the other side of a jump.
+
     The control does not depend on the state, so every value the RK4 stages
     need is known before the loop starts: they are evaluated once, vectorised,
-    on the half-step grid.  This is what makes the finite-difference gradients
-    of the NLP affordable, and it changes no result.
+    over all 3*n stage times.  This is what makes the finite-difference
+    gradients of the NLP affordable, and it changes no result.
+
+    Returns (x(1), running cost, trajectory, step boundaries in normalised
+    time).  The trajectory has one row per step boundary.
     """
     tau_n = problem.delay / T if problem.delay > 0 else 0.0
 
-    half = np.linspace(0.0, 1.0, 2 * n_steps + 1)  # every RK4 stage time
-    u_now = np.atleast_1d(param.control(c, half))
+    edges = _step_grid(_breakpoints(problem, param, T), n_steps)
+    a, b = edges[:-1], edges[1:]
+    n = a.size
+    hs = b - a
+    inset = 1e-12 * hs
+    stages = np.concatenate([a + inset, 0.5 * (a + b), b - inset])
+
+    u_now = np.atleast_1d(param.control(c, stages))
     if tau_n > 0.0:
-        sd = half - tau_n
-        u_dyn = np.where(sd < 0.0, 0.0, np.atleast_1d(param.control(c, np.clip(sd, 0.0, 1.0))))
+        sd = stages - tau_n
+        u_dyn = np.where(sd < 0.0,
+                         problem.u_history(0.0),
+                         np.atleast_1d(param.control(c, np.clip(sd, 0.0, 1.0))))
     else:
         u_dyn = u_now
-    t_half = half * T
+    t_stage = stages * T
+
+    u_now = u_now.reshape(3, n)
+    u_dyn = u_dyn.reshape(3, n)
+    t_stage = t_stage.reshape(3, n)
 
     dyn = problem.dynamics
     run = problem.running_cost
     nx = problem.nx
 
-    h = 1.0 / n_steps
     z = np.concatenate([np.asarray(problem.x0, dtype=float), [0.0]])
-    traj = np.empty((n_steps + 1, nx + 1))
+    traj = np.empty((n + 1, nx + 1))
     traj[0] = z
 
-    def rhs(j, z):
+    def rhs(stage, i, z):
         x = z[:nx]
-        dx = np.asarray(dyn(t_half[j], x, u_dyn[j]), dtype=float)
-        dl = run(t_half[j], x, u_now[j])
+        dx = np.asarray(dyn(t_stage[stage, i], x, u_dyn[stage, i]), dtype=float)
+        dl = run(t_stage[stage, i], x, u_now[stage, i])
         out = np.empty(nx + 1)
         out[:nx] = T * dx
         out[nx] = T * dl
         return out
 
-    for i in range(n_steps):
-        j0, jm, j1 = 2 * i, 2 * i + 1, 2 * i + 2
-        k1 = rhs(j0, z)
-        k2 = rhs(jm, z + 0.5 * h * k1)
-        k3 = rhs(jm, z + 0.5 * h * k2)
-        k4 = rhs(j1, z + h * k3)
+    for i in range(n):
+        h = hs[i]
+        k1 = rhs(0, i, z)
+        k2 = rhs(1, i, z + 0.5 * h * k1)
+        k3 = rhs(1, i, z + 0.5 * h * k2)
+        k4 = rhs(2, i, z + h * k3)
         z = z + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
         traj[i + 1] = z
-    return z[:nx], z[nx], traj
+    return z[:nx], z[nx], traj, edges
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +394,7 @@ def solve(problem, param, *, n_nodes=None, maxiter=300, ftol=1e-10, T_fixed=None
 
     def objective(z):
         c, T = split(z)
-        xT, run, _ = _propagate(problem, param, c, T, n_steps)
+        xT, run, _, _ = _propagate(problem, param, c, T, n_steps)
         if problem.free_time:
             return T
         return run + problem.terminal_cost(xT)
@@ -342,7 +421,7 @@ def solve(problem, param, *, n_nodes=None, maxiter=300, ftol=1e-10, T_fixed=None
     if problem.terminal_constraints(np.asarray(problem.x0, dtype=float)).size:
         def terminal(z):
             c, T = split(z)
-            xT, _, _ = _propagate(problem, param, c, T, n_steps)
+            xT, _, _, _ = _propagate(problem, param, c, T, n_steps)
             return problem.terminal_constraints(xT)
 
         cons.append({"type": "eq", "fun": terminal})
@@ -366,7 +445,7 @@ def solve(problem, param, *, n_nodes=None, maxiter=300, ftol=1e-10, T_fixed=None
     seconds = time.perf_counter() - t0
 
     c, T = split(res.x)
-    xT, run, _ = _propagate(problem, param, c, T, n_steps)
+    xT, run, _, _ = _propagate(problem, param, c, T, n_steps)
 
     # Feasibility is re-checked on a dense grid, not on the nodes the solver
     # was given.  A global polynomial can satisfy a path constraint at every
@@ -423,9 +502,13 @@ def _pad(A, z, free_T):
 
 
 def trajectory(problem, param, c, T, n_steps=None):
-    """Return (s, t, x, u) on the propagation grid, for figures and errors."""
+    """Return (s, t, x, u) on the propagation grid, for figures and errors.
+
+    The grid is the integrator's own: uniform inside each smooth piece, with
+    a boundary wherever the control or the dynamics jump.  It is returned
+    rather than assumed, because it is no longer a single linspace.
+    """
     n_steps = n_steps or int(RK4_SUBSTEPS_PER_UNIT)
-    _, _, traj = _propagate(problem, param, c, T, n_steps)
-    s = np.linspace(0.0, 1.0, n_steps + 1)
+    _, _, traj, s = _propagate(problem, param, c, T, n_steps)
     u = param.control(c, s)
     return s, s * T, traj[:, :-1], np.atleast_1d(u)

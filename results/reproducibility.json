@@ -1,0 +1,30 @@
+{
+  "archived_run": "results/reference_runs/linux_py3.13.18_numpy2.4.4_scipy1.17.1",
+  "here": {
+    "python": "3.13.5",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+    "machine": "AMD64",
+    "timestamp_utc": "2026-12-05T01:27:58Z"
+  },
+  "there": {
+    "python": "3.13.18",
+    "numpy": "2.4.4",
+    "scipy": "1.17.1",
+    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+    "processor": "x86_64",
+    "machine": "x86_64",
+    "timestamp_utc": "2026-12-05T00:11:14Z"
+  },
+  "environment_phrase": "across two operating systems, two CPython patch releases and different NumPy and SciPy releases",
+  "environment_differs": "two operating systems, two CPython patch releases and different NumPy and SciPy releases",
+  "environment_same": "",
+  "primary_digits": 10.8,
+  "primary_bit_identical": false,
+  "derived_digits": 1.2,
+  "self_tests_identical": true,
+  "self_test_count": 5,
+  "max_counter_drift": 0
+}

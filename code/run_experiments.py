@@ -59,6 +59,12 @@ P3_REFERENCE_GRID = [32, 48, 64, 96]
 # the constraint at more nodes".  This sweep answers it: for the Legendre
 # parameterisation on P3, hold the order fixed and vary the number of
 # constraint nodes Q, measuring the violation on the dense grid each time.
+# P2's optimal control switches at t_s = T*/2, which is a mesh point of the
+# piecewise-constant scheme when M is even and interior to an interval when it
+# is odd.  The two cases are reported separately because the difference is the
+# paper's point: a basis that contains the optimum is not merely more accurate.
+PARITY_M = [3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33]
+
 NODE_SWEEP_M = [16, 24, 32]
 NODE_SWEEP_MULT = [2, 4, 8, 16, 32]
 
@@ -87,8 +93,8 @@ def self_tests():
     p1 = P.P1_LQR()
     par = S.SLCP(6)
     c = np.array([-0.5, 0.3, -0.1, 0.02, -0.003, 0.0004])
-    _, j_coarse, _ = S._propagate(p1, par, c, p1.T, N_STEPS["P1_LQR"])
-    _, j_fine, _ = S._propagate(p1, par, c, p1.T, 2 * N_STEPS["P1_LQR"])
+    _, j_coarse, _, _ = S._propagate(p1, par, c, p1.T, N_STEPS["P1_LQR"])
+    _, j_fine, _, _ = S._propagate(p1, par, c, p1.T, 2 * N_STEPS["P1_LQR"])
     checks.append(_check("rk4_grid_independence", abs(j_coarse - j_fine), 1e-12))
 
     # 2. the analytic P1 solution satisfies its own dynamics and reproduces
@@ -110,6 +116,20 @@ def self_tests():
     p3_quiet.meta = dict(p3_quiet.meta, d_step=0.0)
     r = S.solve(p3_quiet, S.SLCP(6), n_steps=N_STEPS["P3_DelayedIntegrator"])
     checks.append(_check("p3_zero_demand", abs(r.cost), 1e-10))
+
+    # 5. the same grid-independence test on the problem that has jumps in it:
+    #    P3 carries a step in the demand and a jump in the delayed control, and
+    #    RK4 loses its order across either unless the step grid is cut there.
+    #    A fixed control's cost must therefore not move with n_s.  This is the
+    #    check that distinguishes a correct integrator from one that merely
+    #    looks convergent on a smooth problem; breakpoint_study.py measures
+    #    what a uniform grid does to the same control.
+    p3 = P.P3_DelayedIntegrator()
+    par3 = S.PWL(6)
+    c3 = np.array([0.0, 0.08, 0.16, 0.22, 0.26, 0.28, 0.29])
+    costs = [S._propagate(p3, par3, c3, p3.T, n)[1] for n in (100, 200, 400)]
+    checks.append(_check("p3_grid_independence",
+                         float(max(costs) - min(costs)), 1e-6))
 
     return checks
 
@@ -248,6 +268,63 @@ def node_sweep(problem, reference_cost):
     return rows
 
 
+def tolerance_sweep(problem):
+    """P1 only: what sets the plateau of the Legendre expansion?
+
+    The cost error of SLCP stops falling at about 1e-11 and stays there from
+    M = 6 to M = 32.  Two things could hold it: the fixed-step integrator or
+    the point at which the solver stops.  Halving the step and tightening the
+    tolerance separate the two.
+    """
+    rows = []
+    base = N_STEPS[problem.name]
+    for M in (6, 12):
+        for n_steps in (base, 2 * base):
+            for ftol in (1e-10, 1e-12, 1e-14):
+                r = S.solve(problem, S.SLCP(M), n_steps=n_steps, ftol=ftol,
+                            n_dense=N_DENSE)
+                rows.append({
+                    "problem": problem.name, "scheme": "SLCP", "M": M,
+                    "n_params": r.n_params, "n_steps": n_steps, "ftol": ftol,
+                    "success": int(r.success), "nit": r.nit,
+                    "cost": r.cost,
+                    "err_cost": abs(r.cost - problem.exact_cost),
+                    "seconds": r.seconds,
+                })
+                print(f"  tolerance  M={M:3d} n_steps={n_steps:5d} ftol={ftol:.0e}"
+                      f"  |J-J*|={rows[-1]['err_cost']:.3e}  nit={r.nit}",
+                      flush=True)
+    return rows
+
+
+def parity_sweep(problem):
+    """P2 only: the piecewise-constant mesh at even and at odd order.
+
+    The switch of the time-optimal control lies at the midpoint of the
+    horizon.  For even M the mesh has a node there, so the basis contains the
+    optimum exactly; for odd M it does not, and the scheme converges like any
+    other first-order local parameterisation.
+    """
+    rows = []
+    n_steps = N_STEPS[problem.name]
+    for M in PARITY_M:
+        r = S.solve(problem, S.PWC(M), n_steps=n_steps, n_dense=N_DENSE)
+        ts = _switch_estimate(problem, S.PWC(M), r.c, r.horizon)
+        rows.append({
+            "problem": problem.name, "scheme": "PWC", "M": M,
+            "n_params": r.n_params, "parity": "even" if M % 2 == 0 else "odd",
+            "success": int(r.success), "nit": r.nit,
+            "horizon": r.horizon, "err_horizon": abs(r.horizon - 2.0),
+            "switch_time": ts,
+            "err_switch": abs(ts - 1.0) if ts == ts else float("nan"),
+            "max_terminal_violation": r.max_terminal_violation,
+            "seconds": r.seconds,
+        })
+        print(f"  parity  M={M:3d} {rows[-1]['parity']:4s}  T={r.horizon:.12f}"
+              f"  |T-T*|={rows[-1]['err_horizon']:.3e}", flush=True)
+    return rows
+
+
 def write_csv(path, rows):
     if not rows:
         return
@@ -303,6 +380,14 @@ def main():
     print("\nP3 -- delayed integrator with a rate limit")
     rows3 = run_problem(p3, M_GRID, reference_cost=ref)
     write_csv(RESULTS / "p3_convergence.csv", rows3)
+
+    print("\nP1 -- what holds the Legendre plateau: the step or the tolerance?")
+    rows_tol = tolerance_sweep(p1)
+    write_csv(RESULTS / "p1_tolerance.csv", rows_tol)
+
+    print("\nP2 -- does the mesh contain the switch?  (PWC, even and odd M)")
+    rows_par = parity_sweep(p2)
+    write_csv(RESULTS / "p2_parity.csv", rows_par)
 
     print("\nP3 -- constraint nodes vs the inter-node excursion (SLCP)")
     rows4 = node_sweep(p3, ref)

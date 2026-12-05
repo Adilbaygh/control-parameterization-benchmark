@@ -186,7 +186,12 @@ def fig4_p3(rows, tr, du_bound):
     ins.plot(t[m], du[m], color=STYLE["SLCP"]["color"], ls=STYLE["SLCP"]["ls"])
     dul = tr.get("P3_DelayedIntegrator_PWL_du")
     if dul is not None:
-        ins.plot(t[m], dul[m], color=STYLE["PWL"]["color"], ls=STYLE["PWL"]["ls"])
+        # each scheme carries its own grid: the integrator splits the interval
+        # at the breakpoints of the basis, so the two are no longer the same
+        # length and the window has to be taken on each one separately
+        tl = tr["P3_DelayedIntegrator_PWL_t"]
+        ml = (tl >= lo) & (tl <= hi)
+        ins.plot(tl[ml], dul[ml], color=STYLE["PWL"]["color"], ls=STYLE["PWL"]["ls"])
     ins.axhline(-du_bound, color="#333333", ls=(0, (4, 2)), lw=0.8)
     ins.set_xlim(lo, hi)
     span = max(abs(float(du[j])) - du_bound, 1e-4)
@@ -217,8 +222,8 @@ def fig5_p3_node_sweep(rows, du_bound):
         sel = sorted((r for r in rows if int(r["M"]) == M), key=lambda r: r["Q"])
         q = np.array([r["Q"] for r in sel])
         v = np.array([r["rate_violation"] for r in sel])
-        if np.all(v <= 0):
-            continue          # constraint inactive at this order; see caption
+        if np.all(v < 1e-12):
+            continue          # no excursion at this order; round-off, see caption
         ax.plot(q, np.maximum(v, 1e-16), color=shades[M], ls="-",
                 marker=marks[M], label=f"$M={M}$")
     q = np.array([50.0, 1100.0])

@@ -1,7 +1,7 @@
 [
   {
     "name": "rk4_grid_independence",
-    "value": 1.0380585280245214e-14,
+    "value": 9.103828801926284e-15,
     "threshold": 1e-12,
     "ok": true
   },
@@ -21,6 +21,12 @@
     "name": "p3_zero_demand",
     "value": 0.0,
     "threshold": 1e-10,
+    "ok": true
+  },
+  {
+    "name": "p3_grid_independence",
+    "value": 1.751425227070058e-09,
+    "threshold": 1e-06,
     "ok": true
   }
 ]

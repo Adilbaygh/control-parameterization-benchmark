@@ -74,7 +74,7 @@ def test_rk4_reproduces_a_known_integral():
     """With u = 0 the P1 cost is 0.5 * integral of x^2, x(t) = 1 (a = 0)."""
     p = P.P1_LQR()
     par = S.SLCP(3)
-    _, j, _ = S._propagate(p, par, np.zeros(3), p.T, 400)
+    _, j, _, _ = S._propagate(p, par, np.zeros(3), p.T, 400)
     assert abs(j - 0.5) < 1e-12
 
 
@@ -83,8 +83,7 @@ def test_delay_shifts_the_input():
     p = P.P3_DelayedIntegrator()
     p.meta = dict(p.meta, d_step=0.0)
     par = S.PWC(1)
-    _, _, traj = S._propagate(p, par, np.array([1.0]), p.T, 240)
-    s = np.linspace(0.0, 1.0, traj.shape[0])
+    _, _, traj, s = S._propagate(p, par, np.array([1.0]), p.T, 240)
     before = traj[s < p.delay / p.T - 1e-9, 0]
     assert np.allclose(before, 0.0, atol=1e-12)
     assert traj[-1, 0] > 0.0

@@ -10,6 +10,7 @@
     python main.py experiments     only run_experiments.py
     python main.py figures         only make_figures.py
     python main.py tables          rebuild tables.md from results/
+    python main.py breakpoints     what the breakpoint splitting is worth
 
 `verify` checks the package against the result files it ships with and
 recomputes nothing:
@@ -17,7 +18,7 @@ recomputes nothing:
     1  environment   this interpreter against the one that wrote results/
     2  unit tests    18 tests over the parameterizations and the solutions
     3  equations     the 27 equations of EQUATIONS.md against the code
-    4  numbers       the 35 numbers the paper quotes against results/
+    4  numbers       the 46 numbers the paper quotes against results/
     5  tables        tables.md rebuilt from results/ and compared
 
 `reproduce` runs the experiments and the figures again, puts that run in
@@ -66,7 +67,7 @@ def verify() -> int:
         ("1/5  environment", [CODE / "check_environment.py"], None),
         ("2/5  18 unit tests", ["-m", "pytest", "-q"], CODE),
         ("3/5  27 equations against the code", [CODE / "check_formulas.py"], None),
-        ("4/5  35 quoted numbers against results/",
+        ("4/5  46 quoted numbers against results/",
          [CODE / "check_manuscript_numbers.py"], None),
         ("5/5  tables rebuilt from results/",
          [CODE / "check_tables_unchanged.py"], None),
@@ -124,6 +125,10 @@ def reproduce(assume_yes: bool) -> int:
         rc = run("2/4  make_figures.py", ["make_figures.py"], CODE)
         if rc:
             return 1
+        rc = run("2b/4  breakpoint_study.py   (what the step grid is worth)",
+                 ["breakpoint_study.py"], CODE)
+        if rc:
+            return 1
         RERUN.mkdir()
         shutil.move(str(ROOT / "results"), str(RERUN / "results"))
         shutil.move(str(ROOT / "figures"), str(RERUN / "figures"))
@@ -177,6 +182,8 @@ def main() -> int:
         return run("make_figures.py", ["make_figures.py"], CODE)
     if command == "tables":
         return run("tables", [CODE / "check_tables_unchanged.py"])
+    if command == "breakpoints":
+        return run("breakpoint_study.py", ["breakpoint_study.py"], CODE)
     print(f"unknown command: {command}\n")
     print(__doc__)
     return 2

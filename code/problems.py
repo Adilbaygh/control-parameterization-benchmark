@@ -84,6 +84,16 @@ class Problem:
         """Control value for t < 0 (only used when ``delay`` > 0)."""
         return 0.0
 
+    # --- where the dynamics are not smooth --------------------------------
+    def dynamics_breakpoints(self):
+        """Times in (0, T) at which the right-hand side jumps.
+
+        Runge-Kutta of any order loses its order across a jump, so the
+        integrator splits the interval at these times instead of stepping
+        over them.  Only P3 has one: the demand switches on at ``t_d``.
+        """
+        return ()
+
 
 # ---------------------------------------------------------------------------
 # P1 -- scalar LQR with a closed-form solution
@@ -269,6 +279,9 @@ class P3_DelayedIntegrator(Problem):
                 "d_time": 2.0, # offtake step time
             },
         )
+
+    def dynamics_breakpoints(self):
+        return (float(self.meta["d_time"]),)
 
     def demand(self, t):
         m = self.meta
