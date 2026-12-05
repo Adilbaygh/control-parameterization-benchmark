@@ -158,7 +158,7 @@ programming.
 
   <sub>|D c| <= R T</sub>
 
-> **(26)**  `\frac{dz}{ds} = T \left( f(sT, x, u(s - \tau/T)),\ L(sT, x, u(s)) \right)`
+> **(26)**  `\frac{dz}{ds} = T ( f(sT, x, u(s - \tau/T)),\ L(sT, x, u(s)) )`
 
   <sub>dz/ds = T (f, L), z(0) = (x0, 0)</sub>
 
