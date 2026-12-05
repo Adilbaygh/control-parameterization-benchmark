@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -110,6 +111,19 @@ def claims():
            f"{cell(P1,'PWC',32,'err_cost'):.2e}", "2.40e-05")
     yield ("\u00a76.1 piecewise-linear at N=33 is about 9e-10",
            f"{cell(P1,'PWL',32,'err_cost'):.0e}", "9e-10")
+    yield ("\u00a76.1 the objective gap falls at twice the order of the control",
+           " ".join(f"{p1_objective_order(s):.1f}" for s in ("PWC", "PWL")),
+           "-2.0 -4.0")
+    yield ("\u00a76.1 the Legendre expansion is not the cheapest; PWC is",
+           str(cell(P1, "PWC", 32, "seconds_median")
+               < cell(P1, "SLCP", 32, "seconds_median")
+               < cell(P1, "PWL", 32, "seconds_median")), "True", MACHINE)
+    yield ("\u00a74.3, \u00a76.1 PWC, not PWL, is the least accurate on P1",
+           max(("SLCP", "PWC", "PWL"), key=lambda s: cell(P1, s, 32, "err_cost")),
+           "PWC")
+    yield ("\u00a76.2 at the smallest order the optimum is the ramp, T = sqrt(6)",
+           f"{cell(P2,'SLCP',2,'horizon'):.9f} {cell(P2,'PWL',2,'horizon'):.9f}",
+           f"{math.sqrt(6):.9f} {math.sqrt(6):.9f}")
     yield ("\u00a76.1 the Legendre error does not improve from N=6 to N=32",
            str(cell(P1, "SLCP", 32, "err_cost")
                <= 1.5 * cell(P1, "SLCP", 6, "err_cost")), "True")
@@ -144,9 +158,7 @@ def claims():
            f"{max(icell(P1,'PWL',M,'nit') for M in (4,6,8,12,16,24,32))}", "20 37")
     # the paper writes both timings out of this same file, so there is nothing
     # to compare; what it *claims* is the ordering, and that is machine-independent
-    yield ("\u00a76.1 the Legendre expansion is the cheapest at equal N",
-           str(cell(P1, "SLCP", 32, "seconds_median")
-               < cell(P1, "PWL", 32, "seconds_median")), "True")
+
 
     # ---- Section 6.2 : P2 -------------------------------------------------
     yield ("\u00a76.2 the PWC horizon error is at the solver's level at every order",
@@ -183,8 +195,19 @@ def claims():
            "1.21e-01 9.19e-04")
     yield ("\u00a76.2 the odd-order horizon error converges at second order",
            str(-2.3 < parity_slope("err_horizon") < -1.8), "True")
-    yield ("\u00a76.2 the odd-order switch error converges at first order",
-           str(-1.3 < parity_slope("err_switch") < -0.8), "True")
+    yield ("\u00a76.2 the odd-order band ends converge at first order",
+           str(all(-1.3 < parity_slope(c) < -0.8
+                   for c in ("err_t_minus", "err_t_plus"))), "True")
+    yield ("\u00a76.2 the odd-order band midpoint converges at the horizon's order",
+           str(abs(parity_slope("err_t_centre") - parity_slope("err_horizon"))
+               < 0.05), "True")
+    yield ("\u00a76.2 every computed horizon matches 2M/sqrt(M^2-1)",
+           str(max(float(r["err_horizon_vs_formula"])
+                   for r in rows("p2_parity.csv")) < 1e-9), "True")
+    yield ("\u00a76.2 at even order the band closes onto a single mesh point",
+           str(max(abs(float(r["t_plus"]) - float(r["t_minus"]))
+                   for r in rows("p2_parity.csv")
+                   if r["parity"] == "even") < 1e-12), "True")
     yield ("\u00a76.2 PWC at M=33 is within a factor of two of PWL at N=33",
            f"{cell(P2,'PWL',32,'err_horizon') / parcell(33,'err_horizon'):.1f}", "1.4")
 
@@ -237,6 +260,18 @@ def claims():
            f"{abs(sweep(32,1024,'cost') - REFC) > REF['reference_uncertainty']} "
            f"{cell(P3,'PWL',32,'err_cost') < 0.25 * REF['reference_uncertainty']}",
            "True True")
+
+
+def p1_objective_order(scheme, upto=12):
+    """Slope of log(objective gap) against log(M), before the solver floor."""
+    import math
+    Ms = [M for M in M_GRID if M <= upto]
+    xs = [math.log(m) for m in Ms]
+    ys = [math.log(cell(P1, scheme, m, "err_cost")) for m in Ms]
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    num = sum((a - mx) * (b - my) for a, b in zip(xs, ys))
+    return num / sum((a - mx) ** 2 for a in xs)
 
 
 def parity_slope(col):

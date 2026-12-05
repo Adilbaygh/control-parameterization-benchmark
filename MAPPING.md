@@ -12,7 +12,7 @@ wall-clock columns belong to it.
 
 A second run is archived under `results/reference_runs/linux_py3.13.18_numpy2.4.4_scipy1.17.1`, and
 `code/compare_runs.py` compares the two into `results/reproducibility.md`.
-Costs and horizons are bit-identical across different NumPy and SciPy releases (but the same operating system and the same CPython release); the limits of
+Costs and horizons agree to at least 10.8 significant digits across two operating systems, two CPython patch releases and different NumPy and SciPy releases; the limits of
 that agreement are stated there and are respected in how the manuscript
 quotes each number.
 
@@ -43,7 +43,7 @@ quotes each number.
 |---|---|---|
 | Table 1 – P1, scalar linear-quadratic regulator | `p1_convergence.csv` | `M`, `n_params`, `err_cost`, `seconds_median` |
 | Table 2 – P2, minimum-time double integrator | `p2_convergence.csv` | `M`, `n_params`, `err_horizon`, `err_switch` |
-| Table 3 – P2, piecewise-constant mesh at even and at odd order | `p2_parity.csv` | `M`, `parity`, `n_params`, `err_horizon`, `err_switch` |
+| Table 3 – P2, piecewise-constant mesh at even and at odd order | `p2_parity.csv` | `M`, `parity`, `n_params`, `err_horizon` |
 | Table 4 – P3, delayed integrator with a rate limit R = 0.6 | `p3_convergence.csv` | `M`, `n_params`, `err_cost`, `max_abs_rate`, `rate_violation` |
 | Table 5 – P3, Legendre parameterisation: the effect of imposing the rate limit at more nodes | `p3_node_sweep.csv` | `M`, `Q`, `nodes_per_dof`, `max_abs_rate`, `rate_violation`, `violation_pct_of_R`, `cost` |
 

@@ -37,24 +37,24 @@ The Legendre error stops improving at M = 6 and stays at 1.11 × 10⁻¹¹: that
 
 Terminal constraints are met to at most 2.1 × 10⁻¹¹ in every row. Every M here is even, so the mesh of the piecewise-constant scheme has a node at the switch and the basis contains the optimum; Table 3 reports what happens when it does not. Its switching-time error is 2.50 × 10⁻⁴ at every order, which is the resolution of the 4001-point grid the switch is read from, not an error of the scheme.
 
-**Table 3: P2, piecewise-constant mesh at even and at odd order. The time-optimal control switches at the midpoint of the horizon, which is a mesh point when M is even and interior to an interval when it is odd.**
+**Table 3: P2, piecewise-constant mesh at even and at odd order. The time-optimal control switches at the midpoint of the horizon, which is a mesh point when M is even and interior to an interval when it is odd. t− and t₊ bound the band on which the computed control is neither −1 nor +1, read off the mesh; Δt_c is the distance from the midpoint of that band to t_s* = 1.**
 
-| M | mesh | N | ΔT | Δt_s |
-|---|---|---|---|---|
-| 3 | odd | 4 | 1.21 × 10⁻¹ | 4.14 × 10⁻¹ |
-| 4 | even | 5 | 9.33 × 10⁻¹⁵ | 2.50 × 10⁻⁴ |
-| 5 | odd | 6 | 4.12 × 10⁻² | 1.84 × 10⁻¹ |
-| 7 | odd | 8 | 2.07 × 10⁻² | 1.54 × 10⁻¹ |
-| 8 | even | 9 | 2.46 × 10⁻¹⁴ | 2.50 × 10⁻⁴ |
-| 9 | odd | 10 | 1.25 × 10⁻² | 1.05 × 10⁻¹ |
-| 15 | odd | 16 | 4.46 × 10⁻³ | 6.89 × 10⁻² |
-| 16 | even | 17 | 8.88 × 10⁻¹⁶ | 2.50 × 10⁻⁴ |
-| 17 | odd | 18 | 3.47 × 10⁻³ | 5.69 × 10⁻² |
-| 31 | odd | 32 | 1.04 × 10⁻³ | 3.15 × 10⁻² |
-| 32 | even | 33 | 4.29 × 10⁻¹³ | 2.50 × 10⁻⁴ |
-| 33 | odd | 34 | 9.19 × 10⁻⁴ | 3.05 × 10⁻² |
+| M | mesh | N | ΔT | t− | t₊ | Δt_c |
+|---|---|---|---|---|---|---|
+| 3 | odd | 4 | 1.21 × 10⁻¹ | 0.707107 | 1.414214 | 6.07 × 10⁻² |
+| 4 | even | 5 | 9.33 × 10⁻¹⁵ | 1.000000 | 1.000000 | 4.66 × 10⁻¹⁵ |
+| 5 | odd | 6 | 4.12 × 10⁻² | 0.816497 | 1.224745 | 2.06 × 10⁻² |
+| 7 | odd | 8 | 2.07 × 10⁻² | 0.866025 | 1.154701 | 1.04 × 10⁻² |
+| 8 | even | 9 | 2.46 × 10⁻¹⁴ | 1.000000 | 1.000000 | 1.23 × 10⁻¹⁴ |
+| 9 | odd | 10 | 1.25 × 10⁻² | 0.894427 | 1.118034 | 6.23 × 10⁻³ |
+| 15 | odd | 16 | 4.46 × 10⁻³ | 0.935414 | 1.069045 | 2.23 × 10⁻³ |
+| 16 | even | 17 | 8.88 × 10⁻¹⁶ | 1.000000 | 1.000000 | 4.44 × 10⁻¹⁶ |
+| 17 | odd | 18 | 3.47 × 10⁻³ | 0.942809 | 1.060660 | 1.73 × 10⁻³ |
+| 31 | odd | 32 | 1.04 × 10⁻³ | 0.968246 | 1.032796 | 5.21 × 10⁻⁴ |
+| 32 | even | 33 | 4.29 × 10⁻¹³ | 1.000000 | 1.000000 | 2.14 × 10⁻¹³ |
+| 33 | odd | 34 | 9.19 × 10⁻⁴ | 0.970143 | 1.030776 | 4.59 × 10⁻⁴ |
 
-With a node at the switch the basis contains the optimum and the horizon error is at the solver's own resolution, at most 4.29 × 10⁻¹³. Without one the same scheme converges at order 2.0: 1.21 × 10⁻¹ at M = 3 and 9.19 × 10⁻⁴ at M = 33, a fitted slope of M^-2.03. The switching time itself converges one order more slowly, at M^-1.05, because the horizon is stationary with respect to the switch location. Nothing about the parameterisation changes between the two halves of this table.
+With a node at the switch the band closes to a point the basis contains the optimum, and the horizon error is at the solver's own resolution, at most 4.29 × 10⁻¹³. Without one the optimum is k intervals at −1, one at zero and k at +1 with M = 2k+1, so the control has two transitions and a band of width T/M between them; the horizon is then 2M/sqrt(M² − 1) = 2 + M⁻² + O(M⁻⁴), which every computed horizon in this table matches to 9.4 × 10⁻¹². Over the odd orders the band ends approach t_s* at first order, M^-0.96 and M^-1.07, and its midpoint at M^-2.03, the same order as the horizon, M^-2.03. Nothing about the parameterisation changes between the two halves of this table.
 
 **Table 4: P3, delayed integrator with a rate limit R = 0.6. Cost error against the reference J_ref = 0.120181950 (uncertainty 1.66 × 10⁻⁵), the largest control rate attained, and its violation of the limit – both measured on a grid of 4001 points, not at the constraint nodes.**
 

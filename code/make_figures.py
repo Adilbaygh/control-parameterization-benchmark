@@ -119,11 +119,13 @@ def fig2_p1_convergence(rows):
         st = STYLE[key]
         ax.plot(n, np.maximum(e, 1e-16), color=st["color"], ls=st["ls"],
                 marker=st["marker"], label=st["label"])
+    # The objective gap, not the control error: J is stationary at the optimum,
+    # so a control that converges at order p gives an objective gap of order 2p.
     n = np.array([4.0, 32.0])
-    ax.plot(n, 3e-3 * (n / 4.0) ** -1.0, color="#888888", ls=":", lw=0.8)
-    ax.plot(n, 3e-6 * (n / 4.0) ** -2.0, color="#888888", ls=":", lw=0.8)
-    ax.text(11, 1.1e-3, r"$\mathcal{O}(N^{-1})$", color="#666666", fontsize=6.5)
-    ax.text(11, 1.0e-6, r"$\mathcal{O}(N^{-2})$", color="#666666", fontsize=6.5)
+    ax.plot(n, 6e-3 * (n / 4.0) ** -2.0, color="#888888", ls=":", lw=0.8)
+    ax.plot(n, 4e-6 * (n / 4.0) ** -4.0, color="#888888", ls=":", lw=0.8)
+    ax.text(4.15, 8.0e-3, r"$\mathcal{O}(N^{-2})$", color="#666666", fontsize=6.5)
+    ax.text(4.15, 5.4e-6, r"$\mathcal{O}(N^{-4})$", color="#666666", fontsize=6.5)
     tidy(ax, "decision variables $N$", r"$|J-J^{*}|$", logx=True, logy=True)
     ax.set_xticks([2, 4, 8, 16, 32])
     ax.set_xticklabels(["2", "4", "8", "16", "32"])

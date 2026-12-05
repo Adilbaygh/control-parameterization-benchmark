@@ -136,18 +136,21 @@ def main():
     par_path = RESULTS / "p2_parity.csv"
     if par_path.exists():
         par = load("p2_parity.csv")
-        body = [[r["M"], r["parity"], r["n_params"],
-                 sci(r["err_horizon"]), sci(r["err_switch"])]
-                for r in sorted(par.values(), key=lambda r: int(r["M"]))]
-        even = [float(r["err_horizon"]) for r in par.values()
-                if r["parity"] == "even"]
-        odds = sorted(((int(r["M"]), float(r["err_horizon"]))
-                       for r in par.values() if r["parity"] == "odd"))
+        rows_par = sorted(par.values(), key=lambda r: int(r["M"]))
+        body = [[r["M"], r["parity"], r["n_params"], sci(r["err_horizon"]),
+                 f"{float(r['t_minus']):.6f}", f"{float(r['t_plus']):.6f}",
+                 sci(r["err_t_centre"])] for r in rows_par]
+        even = [float(r["err_horizon"]) for r in rows_par if r["parity"] == "even"]
+        even_band = max(abs(float(r["t_plus"]) - float(r["t_minus"]))
+                        for r in rows_par if r["parity"] == "even")
+        odds = [(int(r["M"]), float(r["err_horizon"])) for r in rows_par
+                if r["parity"] == "odd"]
+        formula = max(float(r["err_horizon_vs_formula"]) for r in rows_par)
 
         def odd_order(key):
             """Least-squares slope of log(error) against log(M), odd orders."""
-            pts = sorted((int(r["M"]), float(r[key])) for r in par.values()
-                         if r["parity"] == "odd")
+            pts = [(int(r["M"]), float(r[key])) for r in rows_par
+                   if r["parity"] == "odd" and float(r[key]) > 0]
             n = len(pts)
             xs = [math.log(m) for m, _ in pts]
             ys = [math.log(v) for _, v in pts]
@@ -155,25 +158,30 @@ def main():
             num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
             return -num / sum((x - mx) ** 2 for x in xs)
 
-        order = odd_order("err_horizon")
-        order_sw = odd_order("err_switch")
         lines += table(
             "Table 3: P2, piecewise-constant mesh at even and at odd order. The "
             "time-optimal control switches at the midpoint of the horizon, which "
             "is a mesh point when M is even and interior to an interval when it "
-            "is odd.",
-            ["M", "mesh", "N", "ΔT", "Δt_s"],
+            "is odd. t\u2212 and t\u208a bound the band on which the computed "
+            "control is neither \u22121 nor +1, read off the mesh; \u0394t_c is "
+            "the distance from the midpoint of that band to t_s* = 1.",
+            ["M", "mesh", "N", "\u0394T", "t\u2212", "t\u208a", "\u0394t_c"],
             body,
-            f"With a node at the switch the basis contains the optimum and the "
-            f"horizon error is at the solver's own resolution, at most "
-            f"{sci(max(even))}. Without one the same scheme converges at order "
-            f"{order:.1f}: {sci(odds[0][1])} at M = {odds[0][0]} and "
-            f"{sci(odds[-1][1])} at M = {odds[-1][0]}, a fitted slope of "
-            f"M^-{order:.2f}. The switching time itself converges one order "
-            f"more slowly, at M^-{order_sw:.2f}, because the horizon is "
-            f"stationary with respect to the switch location. Nothing about "
-            f"the parameterisation changes between the two halves of this "
-            f"table.")
+            f"With a node at the switch the band closes to a point"
+            + ("" if even_band == 0 else f", to within {sci(even_band, 1)},")
+            + f" the basis contains the "
+            f"optimum, and the horizon error is at the solver's own resolution, "
+            f"at most {sci(max(even))}. Without one the optimum is k intervals "
+            f"at \u22121, one at zero and k at +1 with M = 2k+1, so the control "
+            f"has two transitions and a band of width T/M between them; the "
+            f"horizon is then 2M/sqrt(M\u00b2 \u2212 1) = 2 + M\u207b\u00b2 + "
+            f"O(M\u207b\u2074), which every computed horizon in this table "
+            f"matches to {sci(formula, 1)}. Over the odd orders the band ends "
+            f"approach t_s* at first order, M^-{odd_order('err_t_minus'):.2f} "
+            f"and M^-{odd_order('err_t_plus'):.2f}, and its midpoint at "
+            f"M^-{odd_order('err_t_centre'):.2f}, the same order as the horizon, "
+            f"M^-{odd_order('err_horizon'):.2f}. Nothing about the "
+            f"parameterisation changes between the two halves of this table.")
 
     # ---- Table 4 : P3 -----------------------------------------------------
     body = []

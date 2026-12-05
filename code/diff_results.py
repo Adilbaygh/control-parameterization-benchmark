@@ -55,7 +55,11 @@ TIME_COLS = {"seconds", "seconds_median", "seconds_min", "seconds_max", "wall"}
 DIAGNOSTIC = {"err_u_L2", "err_u_Linf", "err_x_L2", "err_x_Linf",
               "max_abs_u", "nit", "nfev"}
 
-KEY_COLS = ("problem", "scheme", "M", "Q")
+# Every column that distinguishes one configuration from another has to be in
+# the key.  The tolerance sweep repeats the same (problem, scheme, M) at three
+# tolerances and two step counts, so without ftol and n_steps its twelve rows
+# collapse to two and ten of them are never compared at all.
+KEY_COLS = ("problem", "scheme", "M", "Q", "ftol", "n_steps", "parity")
 
 problems: list[str] = []
 sensitive: list[str] = []

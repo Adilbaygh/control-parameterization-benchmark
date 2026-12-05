@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import platform
 import sys
 import time
@@ -297,31 +298,76 @@ def tolerance_sweep(problem):
     return rows
 
 
+def _transition_band(c, T, M, level=0.5):
+    """Where a piecewise-constant bang-bang control leaves -1 and reaches +1.
+
+    A single "switch time" is the wrong quantity for this scheme.  On an odd
+    mesh the optimum is k intervals at -1, one interval at (nearly) zero and
+    k intervals at +1, so the control has *two* transitions and there is a
+    whole interval between them on which it is neither.  Reading one sign
+    change off a dense grid returns whichever of the two the search meets
+    first, and which one that is depends on the sign of a coefficient that is
+    numerically zero -- so the figure jumps between the two ends from one M to
+    the next and measures the estimator, not the scheme.
+
+    What is well defined is the band itself, read straight off the mesh:
+
+        t_minus   the end of the last interval on which u <= -level
+        t_plus    the start of the first later interval on which u >= +level
+
+    For an even mesh the two coincide at the mesh point that carries the
+    switch.  Returns (t_minus, t_plus, centre, width) in physical time.
+    """
+    c = np.asarray(c, dtype=float).ravel()
+    h = T / M
+    lo = [i for i, v in enumerate(c) if v <= -level]
+    hi = [i for i, v in enumerate(c) if v >= level]
+    if not lo or not hi or min(hi) <= max(lo):
+        return (float("nan"),) * 4
+    t_minus = (max(lo) + 1) * h          # the -1 block ends here
+    t_plus = min(hi) * h                 # the +1 block starts here
+    return t_minus, t_plus, 0.5 * (t_minus + t_plus), t_plus - t_minus
+
+
 def parity_sweep(problem):
     """P2 only: the piecewise-constant mesh at even and at odd order.
 
     The switch of the time-optimal control lies at the midpoint of the
     horizon.  For even M the mesh has a node there, so the basis contains the
     optimum exactly; for odd M it does not, and the scheme converges like any
-    other first-order local parameterisation.
+    other local parameterisation.
+
+    For odd M the optimum is known in closed form -- k intervals at -1, one at
+    zero, k at +1, with M = 2k+1 -- which gives the horizon
+
+        T_M = 2M / sqrt(M^2 - 1) = 2 + 1/M^2 + O(M^-4)
+
+    and the band ends sqrt((M-1)/(M+1)) and sqrt((M+1)/(M-1)).  The solve
+    below does not use any of that; the column `err_horizon_vs_formula` is
+    how far the computed horizon lands from it.
     """
     rows = []
     n_steps = N_STEPS[problem.name]
     for M in PARITY_M:
         r = S.solve(problem, S.PWC(M), n_steps=n_steps, n_dense=N_DENSE)
-        ts = _switch_estimate(problem, S.PWC(M), r.c, r.horizon)
+        tm, tp, tc, width = _transition_band(r.c, r.horizon, M)
+        t_star = problem.exact_switch
+        formula = 2.0 * M / math.sqrt(M * M - 1.0) if M % 2 else 2.0
         rows.append({
             "problem": problem.name, "scheme": "PWC", "M": M,
             "n_params": r.n_params, "parity": "even" if M % 2 == 0 else "odd",
             "success": int(r.success), "nit": r.nit,
             "horizon": r.horizon, "err_horizon": abs(r.horizon - 2.0),
-            "switch_time": ts,
-            "err_switch": abs(ts - 1.0) if ts == ts else float("nan"),
+            "err_horizon_vs_formula": abs(r.horizon - formula),
+            "t_minus": tm, "t_plus": tp, "t_centre": tc, "band_width": width,
+            "err_t_minus": abs(tm - t_star), "err_t_plus": abs(tp - t_star),
+            "err_t_centre": abs(tc - t_star),
             "max_terminal_violation": r.max_terminal_violation,
             "seconds": r.seconds,
         })
         print(f"  parity  M={M:3d} {rows[-1]['parity']:4s}  T={r.horizon:.12f}"
-              f"  |T-T*|={rows[-1]['err_horizon']:.3e}", flush=True)
+              f"  |T-T*|={rows[-1]['err_horizon']:.3e}"
+              f"  band=[{tm:.6f}, {tp:.6f}]", flush=True)
     return rows
 
 
@@ -457,5 +503,23 @@ def _headline(rows1, rows2, rows3):
     }
 
 
+def main_one(name):
+    """Re-run a single experiment and rewrite only its own result file."""
+    if name == "parity":
+        rows = parity_sweep(P.P2_MinTime())
+        write_csv(RESULTS / "p2_parity.csv", rows)
+        print(f"\nwritten to {RESULTS / 'p2_parity.csv'}")
+        return 0
+    if name == "tolerance":
+        rows = tolerance_sweep(P.P1_LQR())
+        write_csv(RESULTS / "p1_tolerance.csv", rows)
+        print(f"\nwritten to {RESULTS / 'p1_tolerance.csv'}")
+        return 0
+    print(f"unknown experiment: {name}; known: parity, tolerance")
+    return 2
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        raise SystemExit(main_one(sys.argv[1]))
     main()
