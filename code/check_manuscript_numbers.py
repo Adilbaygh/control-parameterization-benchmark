@@ -121,6 +121,12 @@ def claims():
     yield ("\u00a74.3, \u00a76.1 PWC, not PWL, is the least accurate on P1",
            max(("SLCP", "PWC", "PWL"), key=lambda s: cell(P1, s, 32, "err_cost")),
            "PWC")
+    yield ("\u00a76.2 the Legendre control leaves its box between the nodes on P2, "
+           "and the piecewise-linear one does not",
+           f"{min(M for M in M_GRID if cell(P2,'SLCP',M,'box_violation') > 1e-9)} "
+           f"{max(cell(P2,'SLCP',M,'box_violation') for M in M_GRID):.2e} "
+           f"{max(cell(P2,'PWL',M,'box_violation') for M in M_GRID) < 1e-12}",
+           "4 2.68e-03 True")
     yield ("\u00a76.2 at the smallest order the optimum is the ramp, T = sqrt(6)",
            f"{cell(P2,'SLCP',2,'horizon'):.9f} {cell(P2,'PWL',2,'horizon'):.9f}",
            f"{math.sqrt(6):.9f} {math.sqrt(6):.9f}")

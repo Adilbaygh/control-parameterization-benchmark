@@ -55,7 +55,7 @@ python main.py
 `results/` and recomputes nothing:
 
 1. **environment** – this interpreter against the one that produced `results/`;
-2. **18 unit tests** – the parameterizations, the transcription and the
+2. **unit tests** – the parameterizations, the transcription and the
    analytic solutions;
 3. **27 equations against the code** – each displayed equation of the paper is
    evaluated twice, once by `code/schemes.py` and once by a reference written
@@ -63,8 +63,8 @@ python main.py
    `scipy.special`, the Legendre derivative from the identity
    `(1 - z²) P'ₖ(z) = k (P_{k-1}(z) - z Pₖ(z))`, the Runge–Kutta step spelt out
    in full). An equation with no check fails the run;
-4. **46 quoted numbers against the result files** – every number the paper
-   states, as the paper rounds it;
+4. **the numbers the paper quotes, against the result files** – every one of
+   them, in the rounding the paper uses;
 5. **the five tables** – rebuilt from `results/` and compared with
    [`tables.md`](tables.md).
 
@@ -162,12 +162,12 @@ code/
   schemes.py                  SLCP, PWC, PWL and the shared transcription
   run_experiments.py          four self-tests, then every experiment -> results/
   make_figures.py             results/ -> figures/
-  test_schemes.py             18 unit tests
+  test_schemes.py             the unit tests
   build_tables.py             results/ -> tables.md
   compare_runs.py             two runs -> results/reproducibility.md
   check_environment.py        this interpreter vs the recorded one
   check_formulas.py           the 27 equations vs the code
-  check_manuscript_numbers.py the 46 quoted numbers vs results/
+  check_manuscript_numbers.py the numbers the paper quotes vs results/
   check_tables_unchanged.py   rebuilds the tables and diffs them
   diff_results.py             two result folders, value by value
   breakpoint_study.py         what the breakpoint splitting is worth
@@ -197,3 +197,5 @@ files and figures may be reused under CC BY 4.0 with attribution to the paper.
 
 If you use this package, please cite the paper and, if you refer to the
 software itself, the archived release – see [`CITATION.cff`](CITATION.cff).
+The archive is on Zenodo at
+[https://doi.org/10.5281/zenodo.24854235](https://doi.org/10.5281/zenodo.24854235).

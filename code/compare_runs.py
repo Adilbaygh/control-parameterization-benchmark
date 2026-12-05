@@ -79,12 +79,22 @@ def degenerate_rows(a, b):
 
 
 def solution_resolution(a, b):
-    """How finely the two runs pin down the *solution*, not the cost.
+    """The scale below which a trajectory error is not worth comparing.
 
-    Near an optimum the cost is quadratic in the solution, so a cost that
-    agrees to an absolute delta only fixes the solution to about sqrt(delta).
-    A trajectory error smaller than that cannot be compared between two
-    machines, however well the cost agrees.
+    It is NOT a bound on the distance between the two solutions, and the
+    arithmetic below must not be read as one.  Two controls that sit equally
+    far from the optimum on opposite sides return the same cost, so a small
+    difference between two computed costs says nothing on its own about how
+    close the two controls are.
+
+    What a cost difference does give, on a problem whose optimum is known and
+    whose cost is quadratic, is a bound per run: from J(u_i) - J* = delta_i
+    one gets ||u_i - u*|| <= sqrt(2 delta_i), and the triangle inequality then
+    bounds ||u_1 - u_2|| by the sum.  Both runs here sit at the solver's
+    stopping level, so that sum is of the order of the square root of the cost
+    disagreement -- which is the scale reported below, and the reason a
+    trajectory error far smaller than it carries no information about
+    portability.
     """
     worst = 0.0
     for k in a:
@@ -243,12 +253,17 @@ def main():
     # --- per-column comparison --------------------------------------------
     w("## Result tables\n")
     w(f"Two thresholds are applied. Values below {FLOOR:.0e} are at the")
-    w("integrator's or the solver's own floor and have no significant digits")
-    w("left to agree in. Trajectory errors are held to a second, coarser")
-    w("threshold – the *solution resolution*, quoted under each table: near an")
-    w("optimum the cost is quadratic in the solution, so a cost that agrees to")
-    w("an absolute delta pins the solution down only to about the square root")
-    w("of that delta. Both counts appear in the last column.\n")
+    w("solver's own stopping level and have no significant digits left to agree")
+    w("in. Trajectory errors are held to a second, coarser threshold – the")
+    w("*solution resolution*, quoted under each table. That figure is a scale,")
+    w("not a bound on the distance between the two solutions: two controls")
+    w("equally far from the optimum on opposite sides return the same cost.")
+    w("Where the optimum is known and the cost is quadratic, each run can be")
+    w("bounded on its own by the square root of twice its own gap, and the two")
+    w("bounds added; both runs sit at the solver's stopping level, so that sum")
+    w("is of the order of the square root of the disagreement quoted here. A")
+    w("trajectory error far below it carries no information about portability.")
+    w("Both counts appear in the last column.\n")
 
     primary_worst, derived_worst = math.inf, math.inf
     for f in CSVS:

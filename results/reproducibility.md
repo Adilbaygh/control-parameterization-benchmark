@@ -36,12 +36,17 @@ produced them. Everything else must agree.
 ## Result tables
 
 Two thresholds are applied. Values below 1e-09 are at the
-integrator's or the solver's own floor and have no significant digits
-left to agree in. Trajectory errors are held to a second, coarser
-threshold – the *solution resolution*, quoted under each table: near an
-optimum the cost is quadratic in the solution, so a cost that agrees to
-an absolute delta pins the solution down only to about the square root
-of that delta. Both counts appear in the last column.
+solver's own stopping level and have no significant digits left to agree
+in. Trajectory errors are held to a second, coarser threshold – the
+*solution resolution*, quoted under each table. That figure is a scale,
+not a bound on the distance between the two solutions: two controls
+equally far from the optimum on opposite sides return the same cost.
+Where the optimum is known and the cost is quadratic, each run can be
+bounded on its own by the square root of twice its own gap, and the two
+bounds added; both runs sit at the solver's stopping level, so that sum
+is of the order of the square root of the disagreement quoted here. A
+trajectory error far below it carries no information about portability.
+Both counts appear in the last column.
 
 ### `p1_convergence.csv` – 24 rows, 8 of them with the cost error already at the floor
 

@@ -37,9 +37,9 @@ The Legendre error stops improving at M = 6 and stays at 1.11 × 10⁻¹¹: that
 
 Terminal constraints are met to at most 2.1 × 10⁻¹¹ in every row. Every M here is even, so the mesh of the piecewise-constant scheme has a node at the switch and the basis contains the optimum; Table 3 reports what happens when it does not. Its switching-time error is 2.50 × 10⁻⁴ at every order, which is the resolution of the 4001-point grid the switch is read from, not an error of the scheme.
 
-**Table 3: P2, piecewise-constant mesh at even and at odd order. The time-optimal control switches at the midpoint of the horizon, which is a mesh point when M is even and interior to an interval when it is odd. t− and t₊ bound the band on which the computed control is neither −1 nor +1, read off the mesh; Δt_c is the distance from the midpoint of that band to t_s* = 1.**
+**Table 3: P2, piecewise-constant mesh at even and at odd order. The time-optimal control switches at the midpoint of the horizon, which is a mesh point when M is even and interior to an interval when it is odd. t_1 and t_2 are the two transitions of the computed control, read off the mesh: it leaves −1 at t_1 and reaches +1 at t_2. Δt_c is the distance from the midpoint of that band to t_s* = 1.**
 
-| M | mesh | N | ΔT | t− | t₊ | Δt_c |
+| M | mesh | N | ΔT | t_1 | t_2 | Δt_c |
 |---|---|---|---|---|---|---|
 | 3 | odd | 4 | 1.21 × 10⁻¹ | 0.707107 | 1.414214 | 6.07 × 10⁻² |
 | 4 | even | 5 | 9.33 × 10⁻¹⁵ | 1.000000 | 1.000000 | 4.66 × 10⁻¹⁵ |
@@ -69,7 +69,7 @@ With a node at the switch the band closes to a point the basis contains the opti
 | 24 | 24 | 5.36 × 10⁻⁵ | 3.14 × 10⁻⁴ | 6.57 × 10⁻⁵ | 0.6088 | 8.8 × 10⁻³ | 0.6000 | 0.0 |
 | 32 | 32 | 4.48 × 10⁻⁵ | 1.33 × 10⁻⁴ | 2.03 × 10⁻⁶ | 0.6037 | 3.7 × 10⁻³ | 0.6000 | 3.3 × 10⁻¹⁵ |
 
-PWC is omitted from the rate columns because it has no derivative: the quantity its constraint bounds is the jump between successive intervals, a relaxation of |u̇| ≤ R – which is why its cost lies below J_ref at M = 8 with J = 0.1198465, M = 16 with J = 0.1195995, M = 24 with J = 0.1198683, M = 32 with J = 0.1200493. N is the number of decision variables; PWL uses N + 1.
+PWC is omitted from the rate columns because it has no derivative: the quantity its constraint bounds is the jump between successive intervals, a relaxation of |u̇| ≤ R – which is why its cost lies below J_ref at M = 8 with J = 0.1198465, M = 16 with J = 0.1195995, M = 24 with J = 0.1198683, M = 32 with J = 0.1200493. N is the number of decision variables; PWL uses N + 1, one coefficient more at the same order.
 
 **Table 5: P3, Legendre parameterisation: the effect of imposing the rate limit at more nodes. The order M is held fixed and the node count Q is raised sixteenfold.**
 

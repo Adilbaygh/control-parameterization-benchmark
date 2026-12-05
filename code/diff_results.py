@@ -95,12 +95,39 @@ def agrees(x, y, rtol):
     return rel <= rtol, rel
 
 
+def read_csv(path):
+    """Rows keyed by KEY_COLS, with the header, and refusing a repeated key.
+
+    A duplicate key would otherwise overwrite the earlier row and hide
+    whatever changed in it, which is how a comparator reports success over a
+    file it never fully read.
+    """
+    with open(path, newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        header = list(reader.fieldnames or [])
+        rows, dups = {}, []
+        for r in reader:
+            k = key_of(r)
+            if k in rows:
+                dups.append(k)
+            rows[k] = r
+    return header, rows, dups
+
+
 def compare_csv(old: Path, new: Path, rtol, cross):
     global checked
-    with open(old, newline="", encoding="utf-8") as fh:
-        a = {key_of(r): r for r in csv.DictReader(fh)}
-    with open(new, newline="", encoding="utf-8") as fh:
-        b = {key_of(r): r for r in csv.DictReader(fh)}
+    head_a, a, dup_a = read_csv(old)
+    head_b, b, dup_b = read_csv(new)
+    for where, dups in ((old, dup_a), (new, dup_b)):
+        for k in sorted(set(dups)):
+            problems.append(f"{where.name}: the key {k} appears more than once, "
+                            f"so one of its rows was never compared")
+    gone = [c for c in head_a if c not in head_b]
+    added = [c for c in head_b if c not in head_a]
+    if gone:
+        problems.append(f"{new.name}: column(s) {', '.join(gone)} disappeared")
+    if added:
+        problems.append(f"{new.name}: column(s) {', '.join(added)} are new")
     for k in sorted(set(a) - set(b)):
         problems.append(f"{new.name}: row {k} disappeared")
     for k in sorted(set(b) - set(a)):
@@ -193,8 +220,14 @@ def main():
             continue
         compare_csv(old / n, new / n, rtol, cross)
 
-    for n in sorted({p.name for p in old.glob("*.json")}
-                    & {p.name for p in new.glob("*.json")}):
+    # a JSON file present on one side only is a difference, not something to
+    # skip quietly: the intersection used to hide exactly that
+    jsons = sorted({p.name for p in old.glob("*.json")}
+                   | {p.name for p in new.glob("*.json")})
+    for n in jsons:
+        if not (old / n).exists() or not (new / n).exists():
+            problems.append(f"{n} exists on one side only")
+            continue
         walk_json(n, json.loads((old / n).read_text(encoding="utf-8")),
                   json.loads((new / n).read_text(encoding="utf-8")), rtol)
 

@@ -16,9 +16,10 @@
 recomputes nothing:
 
     1  environment   this interpreter against the one that wrote results/
-    2  unit tests    18 tests over the parameterizations and the solutions
+    2  unit tests    the parameterizations, the transcription and the
+                     analytic solutions
     3  equations     the 27 equations of EQUATIONS.md against the code
-    4  numbers       the 46 numbers the paper quotes against results/
+    4  numbers       every number the paper quotes, against results/
     5  tables        tables.md rebuilt from results/ and compared
 
 `reproduce` runs the experiments and the figures again, puts that run in
@@ -65,9 +66,9 @@ def run(title: str, args: list[str], cwd: Path | None = None) -> int:
 def verify() -> int:
     steps = [
         ("1/5  environment", [CODE / "check_environment.py"], None),
-        ("2/5  18 unit tests", ["-m", "pytest", "-q"], CODE),
+        ("2/5  unit tests", ["-m", "pytest", "-q"], CODE),
         ("3/5  27 equations against the code", [CODE / "check_formulas.py"], None),
-        ("4/5  46 quoted numbers against results/",
+        ("4/5  quoted numbers against results/",
          [CODE / "check_manuscript_numbers.py"], None),
         ("5/5  tables rebuilt from results/",
          [CODE / "check_tables_unchanged.py"], None),

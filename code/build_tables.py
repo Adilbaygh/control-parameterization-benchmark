@@ -162,10 +162,11 @@ def main():
             "Table 3: P2, piecewise-constant mesh at even and at odd order. The "
             "time-optimal control switches at the midpoint of the horizon, which "
             "is a mesh point when M is even and interior to an interval when it "
-            "is odd. t\u2212 and t\u208a bound the band on which the computed "
-            "control is neither \u22121 nor +1, read off the mesh; \u0394t_c is "
-            "the distance from the midpoint of that band to t_s* = 1.",
-            ["M", "mesh", "N", "\u0394T", "t\u2212", "t\u208a", "\u0394t_c"],
+            "is odd. t_1 and t_2 are the two transitions of the computed control, "
+            "read off the mesh: it leaves \u22121 at t_1 and reaches +1 at t_2. "
+            "\u0394t_c is the distance from the midpoint of that band to "
+            "t_s* = 1.",
+            ["M", "mesh", "N", "\u0394T", "t_1", "t_2", "\u0394t_c"],
             body,
             f"With a node at the switch the band closes to a point"
             + ("" if even_band == 0 else f", to within {sci(even_band, 1)},")
@@ -208,7 +209,7 @@ def main():
         f"the quantity its constraint bounds is the jump between successive "
         f"intervals, a relaxation of |u̇| ≤ R – which is why its cost lies "
         f"below J_ref at {below_text}. N is the number of decision variables; "
-        f"PWL uses N + 1.")
+        f"PWL uses N + 1, one coefficient more at the same order.")
 
     # ---- Table 5 : node sweep --------------------------------------------
     body = []
