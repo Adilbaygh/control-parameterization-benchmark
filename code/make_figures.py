@@ -94,9 +94,21 @@ def tidy(ax, xlabel, ylabel, logx=False, logy=False, legend=True):
         ax.legend(frameon=False, handlelength=2.4, loc=legend if isinstance(legend, str) else "best")
 
 
+def panels(axes):
+    """Label the parts of a multi-part figure (a), (b), ... above each axes.
+
+    The proceedings require a figure with more than one part to carry the
+    labels in the artwork itself, so that the text can name Figure 2a rather
+    than "the left panel"; the caption and the running text of the paper use
+    the same letters.
+    """
+    for ax, letter in zip(np.atleast_1d(axes).ravel(), "abcdefgh"):
+        ax.set_title(f"({letter})", loc="left", fontsize=8, pad=4.0)
+
+
 # ---------------------------------------------------------------------------
 def fig1_p1_trajectories(tr):
-    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.34 * FULL))
+    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.319 * FULL))
     t = tr["P1_LQR_SLCP_t"]
     axes[0].plot(t, tr["P1_LQR_exact_u"], color=REF["color"], ls=REF["ls"], label="exact")
     axes[1].plot(t, tr["P1_LQR_exact_x"][:, 0], color=REF["color"], ls=REF["ls"], label="exact")
@@ -108,6 +120,7 @@ def fig1_p1_trajectories(tr):
                      color=st["color"], ls=st["ls"], label=st["label"])
     tidy(axes[0], "$t$", "$u(t)$")
     tidy(axes[1], "$t$", "$x(t)$", legend=False)
+    panels(axes)
     fig.savefig(FIGURES / "fig1_p1_trajectories.png")
     plt.close(fig)
 
@@ -135,7 +148,7 @@ def fig2_p1_convergence(rows):
 
 
 def fig3_p2(rows, tr):
-    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.34 * FULL))
+    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.319 * FULL))
     t = tr["P2_MinTime_SLCP_t"]
     axes[0].plot(t, tr["P2_MinTime_exact_u"], color=REF["color"], ls=REF["ls"], label="exact")
     for key in ("SLCP", "PWC", "PWL"):
@@ -154,12 +167,13 @@ def fig3_p2(rows, tr):
     axes[1].set_xticks([2, 4, 8, 16, 32])
     axes[1].set_xticklabels(["2", "4", "8", "16", "32"])
     axes[1].minorticks_off()
+    panels(axes)
     fig.savefig(FIGURES / "fig3_p2_bangbang.png")
     plt.close(fig)
 
 
 def fig4_p3(rows, tr, du_bound):
-    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.36 * FULL))
+    fig, axes = plt.subplots(1, 2, figsize=(FULL, 0.337 * FULL))
     for key in ("SLCP", "PWC", "PWL"):
         st = STYLE[key]
         axes[0].plot(tr[f"P3_DelayedIntegrator_{key}_t"], tr[f"P3_DelayedIntegrator_{key}_u"],
@@ -202,6 +216,7 @@ def fig4_p3(rows, tr, du_bound):
     ins.grid(True, linestyle=":", linewidth=0.3, alpha=0.4)
     for sp in ins.spines.values():
         sp.set_linewidth(0.5)
+    panels(axes)
     fig.savefig(FIGURES / "fig4_p3_rate.png")
     plt.close(fig)
 
